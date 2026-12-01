@@ -18,10 +18,12 @@ export const ROUTES = {
   workouts: '/api/workouts',      // GET | POST ; /:id -> GET | PUT | DELETE
   share: (id) => `/api/workouts/${encodeURIComponent(id)}/share`,                       // GET [{ id, name }] | POST { userId } (owner only)
   unshare: (id, uid) => `/api/workouts/${encodeURIComponent(id)}/share/${encodeURIComponent(uid)}`, // DELETE (owner only)
+  notifications: '/api/notifications',                       // GET ?limit&before&unread -> your notifications | PATCH { read } marks ALL read | /:id PATCH { read }, DELETE
+  notificationsCount: '/api/notifications/unread-count',     // GET -> { count } (polled for the sidebar badge)
   comments: (id) => `/api/posts/${id}/comments`,           // GET list | POST { text }
   comment: (id, cid) => `/api/posts/${id}/comments/${cid}`, // PATCH { text } | DELETE
-  replies: (id, cid) => `/api/posts/${id}/comments/${cid}/replies`,  // GET list | POST { text }. A reply is a comment too: edit, delete and like use the comment routes
-  commentLike: (id, cid) => `/api/posts/${id}/comments/${cid}/like`, // POST toggles -> { success, likesCount }
+  replies: (id, cid) => `/api/posts/${id}/comments/${cid}/replies`,  // GET list | POST { text } ; append /:replyId -> PATCH { text } | DELETE (a reply is addressed through its parent comment)
+  commentLike: (id, cid) => `/api/posts/${id}/comments/${cid}/like`, // POST toggles: likes, or unlikes if you already liked it -> { success, likesCount }
   like: (id) => `/api/posts/${id}/like`, // POST toggles: likes, or unlikes if you already liked it -> { success, likesCount }
   logout: '/api/logout',          // POST
 };

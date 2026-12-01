@@ -26,4 +26,4 @@ function postRoutes(router) {
     router.post('/api/posts/:postId/comments/:commentId/replies/:replyId/like', extractTokenAndUser, extractPostAndComments, likeReply);
 }
 
-module.exports = postRoutes
+module.exports = postRoutes;

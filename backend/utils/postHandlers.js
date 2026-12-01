@@ -5,6 +5,7 @@ const { cleanAndValidateFields } = require("./parser");
 const optimizeImg = require("../middleware/optimizeImg");
 const { writeToDB } = require("./db");
 const { status200 } = require("./responses");
+const Notification = require("../middleware/Notification");
 
 function verifyPostAuthor(req) {
     const {params, user} = req;
@@ -54,22 +55,16 @@ async function extractPostAndComments(req, res, next) {
     next();
 }
 
-async function handleLike(target, targetId, res) {
+function handleLike(target, targetId) {
     if(target.hasLiked.includes(targetId)) {
         const index = target.hasLiked.findIndex(i => i === targetId);
         target.hasLiked.splice(index, 1);
-        target.likesCount = target.length;
-        await writeToDB(POSTS_DB_FILE, POSTS_DB);
-        return status200(res, () => {
-            return JSON.stringify({success: true, likesCount: target.likesCount})
-        })
+        target.likesCount = target.hasLiked.length;
+        return 'unlike';
     }
     target.hasLiked.push(targetId);
-    target.likesCount = target.hasLiked.length;
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, likesCount: target.likesCount})
-    })
+    target.likesCount = target.hasLiked.length; 
+    return 'like';
 }
 
 module.exports = { verifyPostAuthor, processMultipartData, extractPostAndComments, handleLike }

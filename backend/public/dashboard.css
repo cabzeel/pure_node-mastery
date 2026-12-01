@@ -788,7 +788,7 @@ dialog::backdrop {
 }
 @media (max-width: 760px) {
   .app {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); /* plain 1fr can't shrink below the nav's width, which made every page scroll sideways on phones */
   }
   .side {
     position: static;
@@ -1405,65 +1405,195 @@ dialog.sheet[open] {
   padding: 0.35rem 0.85rem;
   font-size: 0.85rem;
 }
-/* comment replies + comment likes (append at the very end of dashboard.css) */
-.comment-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-top: 0.1rem;
-}
-.comment-meta .link {
-  font-size: 0.78rem;
-}
-.comment-actions {
-  display: inline-flex;
-  align-self: center;
-}
-.comment-actions .icon-btn {
-  width: 1.7rem;
-  height: 1.7rem;
-}
-.comment-actions .ico {
-  width: 1rem;
-  height: 1rem;
-}
-.comment-like {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 1.8rem;
-}
-.comment-like .icon-btn {
-  width: 1.9rem;
-  height: 1.9rem;
-}
-.comment-like .ico {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-.like-n {
+
+/* ---- Notifications ---- */
+.side nav a .badge {
+  margin-left: auto;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 99px;
+  background: #e5484d; /* warm red: the accent blue would disappear on the active link */
+  color: #fff;
   font-size: 0.72rem;
-  min-height: 1em;
+  font-weight: 700;
+  line-height: 1;
 }
-.replies {
-  margin-top: 0.7rem;
-  padding-left: 0.8rem;
-  border-left: 2px solid var(--hair);
+.side nav a .badge[hidden],
+.wk-banner[hidden] {
+  display: none;
+}
+.notes {
   display: flex;
   flex-direction: column;
+  gap: 0.5rem;
+}
+.note-day {
+  margin: 1rem 0 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.note-day:first-child {
+  margin-top: 0.25rem;
+}
+.note {
+  display: flex;
+  align-items: center;
   gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  background: #fff;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+}
+.note.unread {
+  background: var(--accent-tint);
+  border-color: #cdd9f7;
+}
+.note-lead {
+  position: relative;
+  flex: none;
+}
+.note-type {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.3rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.note-type .ico {
+  width: 0.62rem;
+  height: 0.62rem;
+  stroke-width: 2.4;
+}
+.note-lead.solo .note-type {
+  position: static;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+}
+.note-lead.solo .note-type .ico {
+  width: 1.1rem;
+  height: 1.1rem;
+  stroke-width: 1.8;
+}
+.note-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  color: inherit;
+  text-decoration: none;
+}
+.note-main p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+a.note-main:hover p {
+  text-decoration: underline;
+}
+.note-time,
+.note-main small {
+  font-size: 0.8rem;
+}
+.note-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.note-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.note-more {
+  align-self: center;
+  margin-top: 0.5rem;
 }
 
-.reply-bar {
-  display: flex;
-  justify-content: space-between;
+/* ---- Deep-link pages (post, shared workout) and the highlighted comment ---- */
+.back {
+  align-self: flex-start;
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--accent-dark);
+}
+.comment.hit > .comment-body > p {
+  margin: 0 -0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  background: #dfe8fc; /* clearly stronger than the page's pale tint, so the eye finds it at once */
+  box-shadow: inset 3px 0 0 var(--accent);
+  transition: background 0.4s;
+}
+
+
+/* Challenges route foundation */
+.eyebrow {
+  color: var(--accent);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  margin-bottom: .35rem;
+}
+.challenge-page { gap: 1.25rem; }
+.challenge-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(13rem, .7fr);
   align-items: center;
-  padding: 0.15rem 0.6rem 0.15rem 1.1rem;
-  background: var(--accent-tint);
-  font-size: 0.82rem;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: linear-gradient(135deg, #fff 0%, #f2f5ff 100%);
 }
-.reply-bar .icon-btn {
-  width: 1.8rem;
-  height: 1.8rem;
+.challenge-intro-copy { display: grid; gap: .8rem; max-width: 38rem; }
+.challenge-intro-copy h2 { font-size: clamp(1.35rem, 2.5vw, 1.9rem); max-width: 24ch; }
+.challenge-steps { display: grid; gap: .65rem; }
+.challenge-step { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--hair); border-radius: 10px; background: rgba(255,255,255,.8); }
+.challenge-step b { color: var(--accent); font: 700 1.1rem var(--font-display); }
+.challenge-section-head { margin-top: .25rem; }
+.challenge-empty { min-height: 15rem; }
+.challenge-empty-mark { width: 3rem; height: 3rem; border-radius: 1rem; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); font-size: 1.8rem; font-weight: 500; }
+.challenge-form-card { max-width: 48rem; }
+.challenge-form-heading { padding-bottom: .8rem; border-bottom: 1px solid var(--hair); }
+.challenge-form { gap: 1rem; }
+.challenge-form-note { padding: .9rem 1rem; border-radius: 10px; background: var(--paper); }
+.challenge-form-note p { margin-top: .25rem; }
+.challenge-tabs { display: flex; gap: .35rem; border-bottom: 1px solid var(--hair); overflow-x: auto; }
+.challenge-tab { padding: .65rem .9rem; text-decoration: none; color: var(--ink-soft); font-weight: 600; white-space: nowrap; border-bottom: 2px solid transparent; }
+.challenge-tab:hover { color: var(--accent); }
+.challenge-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.challenge-detail-hero { gap: 1rem; }
+.challenge-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--hair); }
+.challenge-meta-item { display: flex; flex-direction: column; gap: .2rem; }
+.challenge-result-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.challenge-photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.challenge-photo-pair > div { min-height: 9rem; display: grid; place-items: center; padding: .75rem; border: 1px dashed var(--line); border-radius: 9px; background: var(--paper); color: var(--ink-soft); font-size: .8rem; }
+.certificate-placeholder { min-height: 11rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; text-align: center; padding: 1rem; border: 5px double #d7c58a; border-radius: 8px; background: linear-gradient(135deg, #fffdf6, #f8f3df); color: #5b4a1e; }
+.certificate-placeholder span { font-size: .65rem; letter-spacing: .2em; font-weight: 800; }
+.certificate-placeholder strong { font: 700 1.2rem var(--font-display); }
+@media (max-width: 760px) {
+  .challenge-intro { grid-template-columns: 1fr; }
+  .challenge-section-head { align-items: flex-start; }
 }
+
+.challenge-lifecycle { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; padding-top: .85rem; border-top: 1px solid var(--hair); }
+.challenge-lifecycle-stage { display: flex; flex-direction: column; gap: .25rem; color: var(--ink-soft); font-size: .75rem; }
+.challenge-lifecycle-stage b { color: var(--accent); font: 700 .85rem var(--font-display); }
+@media (max-width: 540px) { .challenge-lifecycle { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

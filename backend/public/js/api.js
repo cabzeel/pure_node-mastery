@@ -11,7 +11,9 @@ export const log = (method, path, status, ms) => {
   while (logList.children.length > 40) logList.lastChild.remove();
 };
 
-export async function api(method, path, body) {
+// { quiet: true } is for background polling: it keeps those calls out of the API log (otherwise a poll every 30s buries real requests)
+export async function api(method, path, body, { quiet = false } = {}) {
+  const note = quiet ? () => {} : log;
   const url = BASE + path;
   const t0 = performance.now();
   let res, raw, type = '';
@@ -26,10 +28,10 @@ export async function api(method, path, body) {
     type = res.headers.get('content-type') || '';
     raw = await res.text();
   } catch {
-    log(method, path, 0, Math.round(performance.now() - t0));
+    note(method, path, 0, Math.round(performance.now() - t0));
     throw new ApiError(0, 'Could not reach the server. Is it running?');
   }
-  log(method, path, res.status, Math.round(performance.now() - t0));
+  note(method, path, res.status, Math.round(performance.now() - t0));
 
   if (res.status === 401) { // your backend answers bad/expired tokens with 401 (sessions last 15 min)
     endSession();

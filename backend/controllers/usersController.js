@@ -25,7 +25,7 @@ function getUserFromQuery(req, res) {
   const {query, user} = req;
   const {q} = query;
   if(!user) {
-    throw new AppError(403, 'Forbidden access to resource')
+    throw new AppError(403, 'Forbidden')
   }
   let users = [];
   for(const [_, user] of Object.entries(USERS_DB)) {

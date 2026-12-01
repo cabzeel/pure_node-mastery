@@ -12,7 +12,6 @@ POST   /api/posts/:id/comments   <- { "text": "..." } (1-500 chars) -> 201 with 
 GET    /api/posts/:id/comments/:commentId/replies   -> { success:true, data:[ ...same shape, without replyCount ] }
 POST   /api/posts/:id/comments/:commentId/replies   <- { "text": "..." } -> 201 with the new reply
 POST   /api/posts/:id/comments/:commentId/like      (toggles) -> { success:true, likesCount }
-POST   /api/posts/:id/comments/:commentId/replies/:replyId/like   (toggles) -> { success:true, likesCount }
 PATCH  /api/posts/:id/comments/:commentId   <- { "text": "..." }
 DELETE /api/posts/:id/comments/:commentId
 PATCH  /api/posts/:id/comments/:commentId/replies/:replyId   <- { "text": "..." }   (a reply is addressed THROUGH its parent comment)
@@ -21,7 +20,9 @@ DELETE /api/posts/:id/comments/:commentId/replies/:replyId
 replyCount is how the panel knows WHICH comments have replies. Send it (0 when none). Without it every comment offers "View replies", and the post's comment total can't be rebuilt from the list.`;
 
 // Opens in the shared dialog. n = comments + replies (like Instagram); onCount(n) keeps the post card's number in step.
-export function openComments(p, count, onCount) {
+// focus = { commentId, parentId? } scrolls to that comment and highlights it once the list has loaded (a notification opens it this way).
+// parentId is the top-level comment when commentId is a reply: that comment's replies open first.
+export function openComments(p, count, onCount, focus = null) {
   let exact = true; // is n built from the list? False when the server sends no replyCount: n then stays what the post card showed
   let n = count,
     target = null,
@@ -32,9 +33,6 @@ export function openComments(p, count, onCount) {
   // Where one item lives. A comment: /comments/:commentId. A reply lives UNDER its parent: /comments/:commentId/replies/:replyId.
   const itemRoute = (c, parent) =>
     parent ? `${ROUTES.replies(p.id, parent.id)}/${c.id}` : ROUTES.comment(p.id, c.id);
-  // Likes are addressed the same way: a reply is liked THROUGH its parent comment, never as if it were a top-level comment.
-  const likeRoute = (c, parent) =>
-    parent ? `${itemRoute(c, parent)}/like` : ROUTES.commentLike(p.id, c.id);
   const list = h('div', { class: 'comments-list' });
   const emptyNote = () =>
     h('p', { class: 'muted empty-note' }, 'No comments yet. Be the first.');
@@ -103,7 +101,7 @@ export function openComments(p, count, onCount) {
     const likeN = h('small', { class: 'muted like-n' });
     const heart = likeControl({
       item: c,
-      route: likeRoute(c, parent),
+      route: ROUTES.commentLike(p.id, c.id),
       label: 'Like comment',
       render: (k) => {
         likeN.textContent = k > 0 ? String(k) : '';
@@ -174,7 +172,7 @@ export function openComments(p, count, onCount) {
     }
     const el = h(
       'div',
-      { class: 'comment' },
+      { class: 'comment', 'data-cid': String(c.id) },
       avatarNode(name, pic),
       h(
         'div',
@@ -188,6 +186,9 @@ export function openComments(p, count, onCount) {
     if (!parent) {
       rows.set(c.id, {
         refresh: drawToggle,
+        async show() {
+          if (!shown) await flipReplies();
+        },
         async added(r) {
           c.replyCount = (c.replyCount ?? 0) + 1;
           shown = true;
@@ -284,6 +285,18 @@ export function openComments(p, count, onCount) {
       list.replaceChildren(errorBox(e, COMMENTS_SPEC, load));
     }
   }
+  // Scroll to one comment (or reply) and flash it. Said plainly if it is gone: it may have been deleted since the notification.
+  async function reveal({ commentId, parentId }) {
+    const gone = () => toast('That comment is no longer there.');
+    const top = [...rows].find(([k]) => String(k) === String(parentId ?? commentId))?.[1]; // ids may be numbers or strings
+    if (!top) return gone();
+    if (parentId) await top.show(); // a reply is only on screen once its parent's replies are open
+    const el = [...list.querySelectorAll('[data-cid]')].find((x) => x.dataset.cid === String(commentId));
+    if (!el) return gone();
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 2500);
+  }
   async function remove(c, el, parent) {
     try {
       await api('DELETE', itemRoute(c, parent)); // a reply is deleted through its parent comment
@@ -372,6 +385,6 @@ export function openComments(p, count, onCount) {
     { once: true },
   );
   dlg.showModal();
-  load();
+  load().then(() => focus && !off && reveal(focus));
   if (!off) input.focus();
 }

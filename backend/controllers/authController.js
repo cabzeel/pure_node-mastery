@@ -53,6 +53,7 @@ async function signUp(req, res) {
     password: hashedPassword,
     salt,
     picMetaData,
+    notifications: []
   };
   USERS_DB.push(user);
   //write to file

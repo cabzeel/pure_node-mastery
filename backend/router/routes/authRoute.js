@@ -7,4 +7,4 @@ function authRoutes(router) {
     router.post('/api/logout', extractTokenAndUser, logOut);
 }
 
-module.exports = authRoutes
+module.exports = authRoutes;

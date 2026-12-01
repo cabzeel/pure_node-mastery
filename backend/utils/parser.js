@@ -3,8 +3,9 @@ const AppError = require("../middleware/AppError");
 const multipartStreamParser = require("../middleware/multipart_processor");
 const optimizeImg = require("../middleware/optimizeImg");
 const { byteSizeHandler } = require("./responses");
-const { MAX_BYTE_SIZE, CATEGORY_LIST, PUBLIC_DIR, MIME_TYPES } = require("./state");
+const { MAX_BYTE_SIZE, CATEGORY_LIST, PUBLIC_DIR, MIME_TYPES, USERS_DB } = require("./state");
 const { json } = require("stream/consumers");
+const Notification = require("../middleware/Notification");
 const fsP = require('fs').promises;
 
 function getRequestData(req, res) {
@@ -148,4 +149,33 @@ async function fileServingFunctionality(req, res) {
 
 
 }
-module.exports = {getRequestData, processImg, cleanAndValidateFields, fileServingFunctionality, sanitizeWorkoutLogs}
+
+function pagination(db, reqLimit, reqOffset) {
+  let limit, offset;
+  const limitNum = Number(reqLimit);
+  const offsetNum = Number(reqOffset)
+  //handle limit
+  if(Number.isNaN(limitNum) || limitNum > 20 || limitNum < 1 || !Number.isInteger(limitNum) || reqLimit === undefined || reqLimit === '') {
+    limit = 20
+  } else {
+    limit = limitNum
+  }
+
+  if(Number.isNaN(offsetNum) || !Number.isInteger(offsetNum) || reqOffset === undefined || reqOffset==='') {
+    offset = 0;
+  } else {
+    offset = offsetNum
+  }
+  const data = db.slice(offset, limit + offset);
+  const total = db.length;
+  const hasNextPage = total > limit + offset ? true : false;
+  return {data, limit, offset, total, hasNextPage}
+}
+
+function sendNotification({message, type, actorId, resourceId, recepientId, authorId}) {
+    const notification = new Notification({message, type, actorId, resourceId, recepientId});
+    const author = USERS_DB.find(user => user.id === authorId)
+    return {notification, author};
+}
+
+module.exports = {getRequestData, processImg, cleanAndValidateFields, fileServingFunctionality, sanitizeWorkoutLogs, pagination, sendNotification}

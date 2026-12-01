@@ -3,12 +3,13 @@ const AppError = require("../middleware/AppError");
 const multipartStreamParser = require("../middleware/multipart_processor");
 const optimizeImg = require("../middleware/optimizeImg");
 const { writeToDB } = require("../utils/db");
-const { cleanAndValidateFields, getRequestData } = require("../utils/parser");
+const { cleanAndValidateFields, getRequestData, sendNotification } = require("../utils/parser");
 const { status200 } = require("../utils/responses");
 const { USERS_DB, POSTS_DB, POSTS_DB_FILE, PUBLIC_DIR, USERS_DB_FILE } = require("../utils/state");
 const path = require('path')
 const crypto = require('crypto');
 const { verifyPostAuthor, processMultipartData, handleLike } = require("../utils/postHandlers");
+const Notification = require("../middleware/Notification");
 
 async function createPost(req, res, next) {
     const {user} = req;
@@ -43,10 +44,19 @@ async function createPost(req, res, next) {
         createdAt: Date.now(),
     }
     POSTS_DB.push(post);
-    writeToDB(POSTS_DB_FILE, POSTS_DB, () => {
-        return status200(res, () => JSON.stringify({success: true, message: 'Post created'}));
+    const notification = new Notification({
+        message: `yout post "${post.title}" has been created successfully`,
+        type: 'post_creation',
+        actorId: user.id,
+        resourceId: post.id,
+        recepientId: user.id
     })
-
+    user.notifications.push(notification);
+    await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    await writeToDB(USERS_DB_FILE, USERS_DB);
+    return status200(res, () => {
+        return JSON.stringify({success: true, message: 'Post created successfully'});
+    })
 }
 
 async function getPosts(req, res, next) {
@@ -89,11 +99,17 @@ async function getSinglePost(req, res, next) {
     return status200(res, () => {
         return JSON.stringify({
             success: true, 
-            post: {
+            data: {
                 title: post.title,
+                id: post.id,
                 category: post.category,
                 body: post.body,
                 tags: post.tags,
+                author: {
+                    authorId: post.author.authorId,
+                    authorName: post.author.authorName,
+                    authorImage: post.authorImage
+                },
                 allowComments: post.allowComments,
                 imagePath: post.imagePath
             }}
@@ -150,7 +166,23 @@ async function likePost(req, res) {
     if(!post.hasLiked) {
         post.hasLiked = [];
     }
-    await handleLike(post, user.id, res);
+    const result = handleLike(post, user.id);
+    if(result === 'like' && user.id !== post.author.authorId) {
+        const {notification, author} = sendNotification({
+            message: `${user.name} Just liked your post`,
+            type: 'like',
+            actorId: user.id,
+            resourceId: post.id,
+            recepientId: post.author.authorId,
+            authorId: post.author.authorId
+        })
+       author.notifications.push(notification);
+       await writeToDB(USERS_DB_FILE,USERS_DB);
+    }
+    await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    return status200(res, () => {
+        return JSON.stringify({success: true, likesCount: post.likesCount})
+    })
 }
 
 //Comments...create comment, edit comment, delete comment, fetch all comments
@@ -183,8 +215,21 @@ async function createComment(req, res) {
     }
     post.comments.push(comment);
     await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    if(user.id !== post.author.authorId) {
+        const {notification, author} = sendNotification({
+            message: `${user.name} Commented on your post`,
+            type: 'comment',
+            actorId: user.id,
+            resourceId: post.id,
+            commentId: comment.id,
+            recepientId: post.author.authorId,
+            authorId: post.author.authorId
+        })
+        author.notifications.push(notification);
+        await writeToDB(USERS_DB_FILE, USERS_DB);
+    }
     return status200(res, () => {
-       return JSON.stringify({success: true, message: 'comment created successfully'})
+       return JSON.stringify({success: true, message: 'comment created successfully'});
     })
 }
 
@@ -253,7 +298,23 @@ async function deleteComment(req, res) {
 
 async function likeComment(req, res, next) {
     const {user, comment} = req
-    await handleLike(comment, user.id, res)
+    const result  = handleLike(comment, user.id);
+    if(result === 'like' && comment.author.authorId !== user.id) {
+        const {notification, author} = sendNotification({
+            message: `${user.name} Just liked your comment`,
+            type: 'like',
+            actorId: user.id,
+            resourceId: comment.id,
+            recepientId: comment.author.authorId,
+            authorId: comment.author.authorId
+        })
+        author.notifications.push(notification)
+    }
+    await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    await writeToDB(USERS_DB_FILE, USERS_DB);
+    return status200(res, () => {
+        return JSON.stringify({success: true, likesCount: comment.likesCount})
+    })
 }
 
 async function createReply(req, res) {
@@ -275,8 +336,21 @@ async function createReply(req, res) {
         likesCount:0
     }
     comment.replies.push(reply);
-    comment.replyCount = comment.replies.length
+    comment.replyCount = comment.replies.length;
+
     await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    if(reply.author.id !== user.id) {
+        const {notification, author} = sendNotification({
+            message: `${user.name} replied to your comment`,
+            type: 'reply',
+            actorId: user.id,
+            resourceId: reply.id,
+            recepientId: comment.author.authorId,
+            authorId: comment.author.authorId
+        })
+        author.notifications.push(notification);
+        writeToDB(USERS_DB_FILE, USERS_DB);
+    }
     return status200(res, () => {
         return JSON.stringify({success: true, message: 'reply Created successfully'})
     })
@@ -340,7 +414,23 @@ async function likeReply(req, res) {
     if(!reply) {
         throw new AppError(404, 'Resource not found...like');
     }
-    await handleLike(reply, user.id, res);
+    const result =  handleLike(reply, user.id);
+    if(result === 'like' && reply.author.id !== user.id) {
+        const {notification, author} = sendNotification({
+            message: `${user.name} Just liked your comment`,
+            type: 'like',
+            actorId: user.id,
+            resourceId: reply.id,
+            recepientId: reply.author.authorId,
+            authorId: reply.author.authorId
+        })
+        author.notifications.push(notification)
+    }
+    await writeToDB(POSTS_DB_FILE, POSTS_DB);
+    await writeToDB(USERS_DB_FILE, USERS_DB);
+    return status200(res, () => {
+        return JSON.stringify({success: true, likesCount: post.likesCount})
+    })
 }
 
 module.exports = {createPost, getPosts, editPost, getSinglePost, deletePost, likePost, createComment, getComments, getSingleComment, deleteComment, editComment, likeComment, createReply, getReplies, editReply, getSingleReply, deleteReply, likeReply}
