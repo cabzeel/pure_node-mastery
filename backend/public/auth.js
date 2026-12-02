@@ -5,7 +5,7 @@
 
 const form = document.getElementById("signup-form");
 const loginForm = document.getElementById("login-form");
-const BASE_URL = "http://localhost:3000";
+const BASE_URL = location.origin; // same origin as the page, works on any host
 
 // ==========================================
 // 1. UI & VISUAL STATE HELPERS

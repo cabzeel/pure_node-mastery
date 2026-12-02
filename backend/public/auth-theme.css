@@ -1,0 +1,22 @@
+/* auth-theme.css — Dark purple/blue fitness theme for login, signup and status pages. Loaded after style.css. */
+:root {
+  --ink: #eeecff; --ink-soft: #a29fc8; --paper: #090914; --card: #131229; --line: #2b2950;
+  --accent: #8b5cf6; --accent-dark: #6d3fe0; --danger: #ff5d73; --ok: #34d399;
+  --grad: linear-gradient(135deg, #8b5cf6, #3b82f6); --radius: 12px;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+}
+body { background: var(--paper); }
+.brand-panel { position: relative; overflow: hidden; background: radial-gradient(700px 500px at 100% 0%, rgba(139,92,246,.55), transparent 60%), radial-gradient(600px 500px at 0% 100%, rgba(59,130,246,.5), transparent 60%), #0c0b1f; border-right: 1px solid var(--line); }
+.wordmark { font: 400 1.7rem "Bebas Neue", "Oswald", Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.brand-headline { font: 400 clamp(3rem, 8vw, 6.5rem) "Bebas Neue", "Oswald", Impact, sans-serif; text-transform: uppercase; letter-spacing: .02em; line-height: .92; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-variation-settings: normal; }
+.brand-sub { color: #c9c5ee; }
+.form-wrap h1 { font: 400 2.6rem "Bebas Neue", "Oswald", Impact, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+input[type="text"], input[type="email"], input[type="password"] { background: #0d0c20; color: var(--ink); border-color: var(--line); }
+input:hover { border-color: #5a56a0; }
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,92,246,.35); }
+.btn { background: var(--grad); font-weight: 700; letter-spacing: .03em; box-shadow: 0 10px 24px -10px rgba(139,92,246,.8); transition: transform .15s ease, filter .15s ease; }
+.btn:hover { background: var(--grad); filter: brightness(1.12); transform: translateY(-1px); }
+.btn-outline { border-color: var(--line); color: var(--ink); } .btn-outline:hover { background: var(--accent); }
+a { color: #b79bff; } .toggle { color: #b79bff; }
+.form-error { background: rgba(255,93,115,.1); border-color: rgba(255,93,115,.4); }
+.notice { background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.4); }

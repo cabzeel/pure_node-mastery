@@ -13,7 +13,9 @@ export const h = (tag, a = {}, ...kids) => {
   return el;
 };
 export const fmt = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+export const COMING_SOON = 'Coming soon. We’re building this!';
 export const toast = (msg, kind = 'ok') => {
+  if (/not built yet|coming soon/i.test(msg)) { msg = COMING_SOON; kind = 'soon'; }
   const t = h('div', { class: `toast ${kind}` }, msg);
   $('#toasts').append(t);
   setTimeout(() => t.remove(), 3500);

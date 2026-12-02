@@ -1,5 +1,6 @@
 // ui.js — Shared UI pieces: the modal (ask), form fields, route-not-built box, form cards.
 import { $, h, toast } from "./dom.js";
+import { isDev } from "./state.js";
 
 export const dlg = $("#modal");
 export function fieldEl(f, val = "") {
@@ -95,6 +96,8 @@ export function errorBox(e, spec, retry) {
       retry && h("button", { class: "btn ghost", onclick: retry }, "Retry"),
     );
   }
+  if (!isDev())
+    return h("div", { class: "empty soon" }, h("h3", {}, "Coming soon"), h("p", { class: "muted" }, "We’re still building this part of the app. Check back shortly."));
   return h(
     "div",
     { class: "empty" },

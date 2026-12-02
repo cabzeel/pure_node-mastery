@@ -1,12 +1,14 @@
 // api.js — Every request to the server goes through api(): adds the Authorization header, handles 401, keeps the API log.
 import { BASE, TOKEN, endSession } from './config.js';
 import { $, h, toast } from './dom.js';
+import { isDev } from './state.js';
 
 export class ApiError extends Error {
   constructor(status, msg, missing = false) { super(msg); this.status = status; this.missing = missing; }
 }
 export const logList = $('#log-list');
 export const log = (method, path, status, ms) => {
+  if (!isDev()) return; // regular users never get request logs
   logList.prepend(h('li', { class: status && status < 400 ? 'ok' : 'bad' }, h('span', {}, `${method} ${path}`), h('span', {}, `${status || 'ERR'} · ${ms}ms`)));
   while (logList.children.length > 40) logList.lastChild.remove();
 };
@@ -43,7 +45,7 @@ export async function api(method, path, body, { quiet = false } = {}) {
   let data = null;
   try { data = JSON.parse(raw); } catch { /* not JSON */ }
   // Your static handler replies to unknown URLs with the HTML 404 page, so "not JSON" == route not built yet.
-  if (!data) throw new ApiError(res.status, `Route not built yet (HTTP ${res.status}, ${type || 'no content-type'})`, true); // the detail shows what the server really sent
+  if (!data) throw new ApiError(res.status, isDev() ? `Route not built yet (HTTP ${res.status}, ${type || 'no content-type'})` : 'Coming soon', true); // the detail shows what the server really sent
   if (!res.ok || data.success === false) throw new ApiError(res.status, data.message || `Request failed (${res.status})`);
   return data;
 }

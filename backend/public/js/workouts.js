@@ -93,18 +93,19 @@ export const relDay = (day, today = new Date()) => {
 
 /* ---- stats ---- */
 export const totals = (w) => {
-  let volume = 0,
-    reps = 0,
-    km = 0;
+  let volume = 0, reps = 0, km = 0, bodyReps = 0, loadedReps = 0, seconds = 0, sets = 0;
   for (const ex of w.exercises || [])
     for (const s of ex.sets || []) {
+      sets++;
       if (ex.measure === "reps") {
-        const r = Number(s.reps) || 0;
+        const r = Number(s.reps) || 0, kg = Number(s.weight) || 0;
         reps += r;
-        volume += r * (Number(s.weight) || 0);
+        volume += r * kg;
+        if (kg > 0) loadedReps += r; else bodyReps += r; // weighted and bodyweight reps are different work: never one number
       } else if (ex.measure === "distance") km += Number(s.distance) || 0;
+      else if (ex.measure === "time") seconds += Number(s.seconds) || 0;
     }
-  return { volume, reps, km };
+  return { volume, reps, km, bodyReps, loadedReps, seconds, sets };
 };
 export const volumeOf = (w) => totals(w).volume;
 
@@ -114,23 +115,34 @@ export function workoutStats(list, today = new Date()) {
   const days = new Set(list.map(dayOf).filter(Boolean));
   const back = (n) => ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - n));
   const week = new Set(Array.from({ length: 7 }, (_, i) => back(i)));
-  let sessions = 0,
-    volume = 0,
-    reps = 0;
+  let sessions = 0, volume = 0, reps = 0, bodyReps = 0, loadedReps = 0, seconds = 0, km = 0, sets = 0, minutes = 0;
+  const byEx = new Map(); // exercise -> its own totals, in its own unit
   for (const w of list)
     if (week.has(dayOf(w))) {
       const t = totals(w);
       sessions++;
-      volume += t.volume;
-      reps += t.reps;
+      volume += t.volume; reps += t.reps; bodyReps += t.bodyReps; loadedReps += t.loadedReps; seconds += t.seconds; km += t.km; sets += t.sets;
+      minutes += Number(w.duration) || 0;
+      for (const ex of w.exercises || []) {
+        const k = ex.name.trim().toLowerCase();
+        const e = byEx.get(k) ?? { name: ex.name, measure: ex.measure, sets: 0, reps: 0, volume: 0, seconds: 0, km: 0, best: 0 };
+        for (const s of ex.sets || []) {
+          e.sets++;
+          if (ex.measure === "reps") { const r = Number(s.reps) || 0, kg = Number(s.weight) || 0; e.reps += r; e.volume += r * kg; e.best = Math.max(e.best, kg); }
+          else if (ex.measure === "time") { e.seconds += Number(s.seconds) || 0; e.best = Math.max(e.best, Number(s.seconds) || 0); }
+          else e.km += Number(s.distance) || 0;
+        }
+        byEx.set(k, e);
+      }
     }
+  const exercises = [...byEx.values()].sort((a, b) => b.sets - a.sets).slice(0, 6);
   let streak = 0,
     i = days.has(back(0)) ? 0 : 1;
   while (days.has(back(i))) {
     streak++;
     i++;
   }
-  return { sessions, volume, reps, streak };
+  return { sessions, volume, reps, bodyReps, loadedReps, seconds, km, sets, minutes, exercises, streak };
 }
 
 /* ---- how long a shared workout stays shared ---- */

@@ -64,7 +64,7 @@ export const postCard = (p, o = {}) => {
       h(
         'div',
         { class: 'post-who' },
-        h('strong', {}, name),
+        owner(p) !== undefined ? h('a', { class: 'who-link', href: `#/profile/${owner(p)}` }, name) : h('strong', {}, name),
         p.createdAt && h('small', { class: 'muted' }, ago(p.createdAt)),
       ),
       (o.onEdit || o.onDel) &&

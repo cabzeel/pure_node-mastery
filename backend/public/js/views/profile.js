@@ -1,6 +1,6 @@
 // views/profile.js — Profile page: details, picture, edit, password, delete account; also loadMe/paintMe for the sidebar.
 import { api } from "../api.js";
-import { PICTURE_SET, ROUTES, endSession, setToken } from "../config.js";
+import { PICTURE_SET, ROUTES, USER_ID, endSession, setToken } from "../config.js";
 import { $, fmt, h, toast } from "../dom.js";
 import {
   AVATAR_KEYS,
@@ -11,8 +11,9 @@ import {
   imageError,
   initialOf,
 } from "../helpers.js";
-import { state } from "../state.js";
+import { isDev, state } from "../state.js";
 import { ask, errorBox, formCard } from "../ui.js";
+import { profileHero, profileTabs, statsCard } from "./userProfile.js";
 
 export const paintMe = () => {
   // sidebar user chip
@@ -21,6 +22,8 @@ export const paintMe = () => {
   $("#nav-users").hidden = !(
     state.me.role === "admin" || state.me.isAdmin === true
   ); // the Users page is for the master admin
+  $("#log-toggle").hidden = !isDev();
+  if (!isDev()) $("#log").hidden = true;
   const pic = avatarOf(state.me);
   $("#avatar").replaceChildren(
     pic ? h("img", { src: pic, alt: "" }) : initialOf(state.me),
@@ -215,16 +218,6 @@ export function profileView() {
   const root = h(
     "div",
     { class: "stack" },
-    h(
-      "div",
-      { class: "page-head" },
-      h(
-        "div",
-        {},
-        h("h1", {}, "Profile"),
-        h("p", { class: "muted" }, "Manage your account details."),
-      ),
-    ),
   );
   const spec = `GET    ${ROUTES.profile}   -> { success:true, user:{ id, name, email, picture: "/uploads/users/abc.webp" } }\nPATCH  ${ROUTES.profile}   <- { name, email }\nDELETE ${ROUTES.profile}\nPATCH  ${ROUTES.password}  <- { currentPassword, newPassword }\n${PICTURE_SET.padEnd(6)} ${ROUTES.picture}   <- multipart/form-data { avatar: <file> }\nDELETE ${ROUTES.picture}   (back to the default)`;
 
@@ -235,8 +228,9 @@ export function profileView() {
       root.append(errorBox(e, spec));
       return;
     }
-    root.append(
-      detailsCard(),
+    const zone = h(
+      "div",
+      { class: "stack", hidden: true },
       avatarCard(),
       formCard(
         "Edit your details",
@@ -249,6 +243,11 @@ export function profileView() {
             required: true,
             auto: "email",
           },
+          { name: "bio", label: "Bio", type: "textarea", max: 300 },
+          { name: "heightCm", label: "Height (cm)", type: "number", min: 50 },
+          { name: "weightKg", label: "Weight (kg)", type: "number", min: 20 },
+          { name: "goal", label: "Goal (e.g. build muscle)" },
+          { name: "fitnessLevel", label: "Level", type: "select", options: ["Beginner", "Intermediate", "Advanced"] },
         ],
         state.me,
         async (v) => {
@@ -259,7 +258,7 @@ export function profileView() {
           if (typeof fresh === "string" && fresh) setToken(fresh);
           state.me = { ...state.me, ...(d.data ?? d.user ?? v) };
           paintMe();
-          $("#details")?.replaceWith(detailsCard());
+          $("#stats")?.replaceWith(statsCard(state.me));
           toast("Profile updated");
         },
       ),
@@ -347,6 +346,7 @@ export function profileView() {
         ),
       ),
     );
+    root.append(profileHero(state.me, zone), statsCard(state.me), zone, profileTabs(state.me.id ?? USER_ID, true));
   })();
   return root;
 }

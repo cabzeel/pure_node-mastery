@@ -25,6 +25,7 @@ export function postFormView(id) {
     imageUrl: "",
     category: "General",
     allowComments: true,
+    status: "published", // "draft" is private to the owner until published
     tags: [],
   };
   const root = h("div", { class: "stack" });
@@ -52,6 +53,7 @@ export function postFormView(id) {
     st.allowComments =
       st.allowComments !== false && st.allowComments !== "false"; // multipart text may be stored as the string 'false'
     st.category ||= "General";
+    st.status = st.status === "draft" ? "draft" : "published";
     st.title ||= "";
     st.body ||= "";
     st.imageUrl = imageSrc(st);
@@ -280,7 +282,13 @@ export function postFormView(id) {
     const submit = h(
       "button",
       { class: "btn", type: "submit" },
-      editing ? "Save changes" : "Publish post",
+      editing ? (st.status === "draft" ? "Publish draft" : "Save changes") : "Publish post",
+    );
+    // Drafts: private, can be incomplete. Not offered when editing a post that is already published.
+    const draftBtn = h(
+      "button",
+      { class: "btn ghost", type: "button", hidden: editing && st.status !== "draft", onclick: () => send("draft") },
+      "Save draft",
     );
     const form = h(
       "form",
@@ -336,22 +344,25 @@ export function postFormView(id) {
       h(
         "div",
         { class: "row end" },
-        h("a", { class: "btn ghost", href: "#/feed" }, "Cancel"),
+        h("a", { class: "btn ghost", href: st.status === "draft" ? "#/profile" : "#/feed" }, "Cancel"),
+        draftBtn,
         submit,
       ),
     );
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
+    const send = async (status) => {
       addTag();
       const t = st.title.trim(),
-        b = st.body.trim();
-      if (t.length < 3 || b.length < 10)
+        b = st.body.trim(),
+        draft = status === "draft";
+      if (draft ? !t && !b : t.length < 3 || b.length < 10)
         return toast(
-          "Add a title (3+ characters) and a write-up (10+ characters).",
+          draft
+            ? "Add a title or some text to save a draft."
+            : "Add a title (3+ characters) and a write-up (10+ characters).",
           "bad",
         );
-      submit.disabled = true;
+      submit.disabled = draftBtn.disabled = true;
       try {
         // ONE multipart request: the text fields and the optional image travel together,
         // so the server can validate everything before it stores anything.
@@ -361,6 +372,7 @@ export function postFormView(id) {
         fd.append("category", st.category);
         fd.append("allowComments", String(st.allowComments));
         fd.append("tags", JSON.stringify(st.tags));
+        fd.append("status", status); // "draft" | "published"
         if (file) fd.append("image", file);
         else if (editing && hadImage && !st.imageUrl)
           fd.append("removeImage", "true"); // the user removed the image
@@ -369,12 +381,16 @@ export function postFormView(id) {
           editing ? `${ROUTES.posts}/${encodeURIComponent(id)}` : ROUTES.posts,
           fd,
         );
-        toast(editing ? "Post updated" : "Post published");
-        location.hash = "#/feed";
+        toast(draft ? "Draft saved" : editing && st.status !== "draft" ? "Post updated" : "Post published");
+        location.hash = draft ? "#/profile" : "#/feed";
       } catch (err) {
         toast(err.missing ? "Route not built yet (posts)" : err.message, "bad");
-        submit.disabled = false;
+        submit.disabled = draftBtn.disabled = false;
       }
+    };
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      send("published");
     });
 
     root.append(
