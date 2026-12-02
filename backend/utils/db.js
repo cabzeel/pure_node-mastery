@@ -1,6 +1,6 @@
 const fs = require('fs');
 const fsP = require('fs').promises;
-const { SESSIONS_DB, SESSIONS_DB_FILE, USERS_DB, USERS_DB_FILE, POSTS_DB, POSTS_DB_FILE, WORKOUTS_DB, WORKOUTS_DB_FILE } = require('./state');
+const { SESSIONS_DB, SESSIONS_DB_FILE, USERS_DB, USERS_DB_FILE, POSTS_DB, POSTS_DB_FILE, WORKOUTS_DB, WORKOUTS_DB_FILE, SESSION_LIFESPAN, IDLE_TIMEOUT, MAX_SESSION_LIFESPAN } = require('./state');
 const crypto = require('crypto');
 const AppError = require('../middleware/AppError');
 
@@ -49,22 +49,20 @@ async function writeToDB(db_file, db, callback) {
   }
 }
 
-function clearExpiredTokens(db, db_file, session_lifespan) {
+async function clearExpiredTokens() {
   let count = 0;
-  for (const [token, { createdAt }] of Object.entries(db)) {
-    const isExpired = Date.now() - createdAt > session_lifespan;
-    if (isExpired) {
-      delete db[token];
+  for (const [token, { absoluteExpiresAt, expiresAt }] of Object.entries(SESSIONS_DB)) {
+    const isAbsoluteExpired = Date.now() > absoluteExpiresAt;
+    const isIdleExpired = Date.now() > expiresAt;
+    if (isIdleExpired || isAbsoluteExpired) {
+      delete SESSIONS_DB[token];
       count++;
     }
   }
   if (count === 0) {
     console.log("no expired tokens");
   } else {
-    writeToDB(db_file, db, (err) => {
-      
-      console.log(`${count} tokens deleted successfully`);
-    });
+    await writeToDB(SESSIONS_DB_FILE, SESSIONS_DB);
   }
 }
 
@@ -84,7 +82,10 @@ function createToken(email) {
   const token = crypto.randomBytes(32).toString('hex');
   SESSIONS_DB[token] = {
     email: email,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    lastActivity: Date.now(),
+    expiresAt: Date.now() + IDLE_TIMEOUT,
+    absoluteExpiresAt: Date.now() + MAX_SESSION_LIFESPAN
   }
 
   return {token, session: SESSIONS_DB[token]}

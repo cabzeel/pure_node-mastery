@@ -8,7 +8,9 @@ const POSTS_DB_FILE = path.join(__dirname, '..', 'db', 'posts.json');
 const WORKOUTS_DB_FILE = path.join(__dirname, '..', 'db/workouts.json')
 const USERS_DB_FILE = path.join(__dirname, '..', 'db', 'users.json');
 const SESSIONS_DB_FILE = path.join(__dirname, '..', 'db', 'sessions.json');
-const SESSION_LIFESPAN =  15 * 60 * 1000;
+const SESSION_LIFESPAN =  30 * 60 * 1000;
+const MAX_SESSION_LIFESPAN = 7 * 24 * 60 * 60 * 1000;
+const IDLE_TIMEOUT = 1 * 60 * 60 * 1000;
 const MIME_TYPES = {
   '.js': 'application/javascript',
   '.json': 'application/json',
@@ -65,5 +67,7 @@ module.exports = {
     MASTER_ALLOWLIST,
     POSTS_DB, WORKOUTS_DB,
     POSTS_DB_FILE, WORKOUTS_DB_FILE,
-    CATEGORY_LIST
+    CATEGORY_LIST,
+    IDLE_TIMEOUT,
+    MAX_SESSION_LIFESPAN
 }
