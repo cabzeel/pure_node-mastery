@@ -90,7 +90,7 @@ class Router {
         return result;
     }
 
-    runHandlers(handlers, req, res) {
+    async runHandlers({handlers, req, res, db}) {
         let index = 0;
         async function next() {
             try {
@@ -107,15 +107,15 @@ class Router {
                     nextCalled = true;
                     next()
                 }
-                 await handler(req, res, nextHandler);
+                 await handler({req, res, next:nextHandler, db});
             } catch (error) {
                 return errorHandler(error, req, res);
             }
         }
-        next();
+        await next();
     }
 
-    handle(req, res) {
+    handle(req, res, db) {
         const url = new URL(req.url, this.base);
         const pathname = url.pathname
         const route = this.match(req.method, pathname);
@@ -127,7 +127,7 @@ class Router {
         }
         req.params = this.extractParams(route.path, pathname);
         req.query = this.extractQuery(req.url);
-        this.runHandlers(route.handlers, req, res);
+        this.runHandlers({handlers:route.handlers, req, res, db});
         
     }
 }

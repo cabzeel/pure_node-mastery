@@ -22,7 +22,6 @@ const MIME_TYPES = {
   '.webp': 'image/webp'
 }
 
-const PORT = 3000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BYTE_SIZE = 1024 * 1024;
 const MASTER_ALLOWLIST = [
@@ -60,7 +59,6 @@ module.exports = {
     USERS_DB_FILE,
     SESSIONS_DB_FILE,
     SESSION_LIFESPAN,
-    PORT,
     PUBLIC_DIR,
     MIME_TYPES,
     MAX_BYTE_SIZE,

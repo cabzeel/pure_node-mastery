@@ -78,9 +78,9 @@ function deleteTokens(userEmail) {
   }
 }
 
-function createToken(email) {
-  const token = crypto.randomBytes(32).toString('hex');
-  SESSIONS_DB[token] = {
+function createSession(email) {
+  const session = {
+    token : crypto.randomBytes(32).toString('hex'),
     email: email,
     createdAt: Date.now(),
     lastActivity: Date.now(),
@@ -88,7 +88,7 @@ function createToken(email) {
     absoluteExpiresAt: Date.now() + MAX_SESSION_LIFESPAN
   }
 
-  return {token, session: SESSIONS_DB[token]}
+  return session
 }
 
 function loadDatabases() {
@@ -99,4 +99,4 @@ function loadDatabases() {
 }
 
 
-module.exports = {clearDatabase, clearExpiredTokens, dbLogicPrimer, writeToDB, deleteTokens, createToken, loadDatabases}
+module.exports = {clearDatabase, clearExpiredTokens, dbLogicPrimer, writeToDB, deleteTokens, createSession, loadDatabases}

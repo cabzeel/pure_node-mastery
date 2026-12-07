@@ -12,5 +12,5 @@ userRoutes(router);
 profilePicRoute(router);
 postRoutes(router);
 workoutRoutes(router);
-notificationRoutes(router)
+// notificationRoutes(router)
 module.exports = router;

@@ -1,5 +1,5 @@
 const { passwordHash, timingsafeEqual } = require("../utils/auth");
-const { writeToDB, deleteTokens, createToken } = require("../utils/db");
+const { writeToDB, deleteTokens, createToken, createSession } = require("../utils/db");
 const { getRequestData } = require("../utils/parser");
 const { status200 } = require("../utils/responses");
 const crypto = require("crypto");
@@ -11,7 +11,7 @@ const {
 } = require("../utils/state");
 const AppError = require("../middleware/AppError");
 
-function getUser(req, res, next) {
+function getUser({req, res, next, db}) {
   const { user } = req;
   return status200(res, () => {
     return JSON.stringify({
@@ -21,7 +21,7 @@ function getUser(req, res, next) {
   });
 }
 
-function getUserFromQuery(req, res) {
+function getUserFromQuery({req, res, db}) {
   const {query, user} = req;
   const {q} = query;
   if(!user) {
@@ -47,8 +47,9 @@ function getUserFromQuery(req, res) {
   })
 }
 
-async function updateUserInfo(req, res, next) {
+async function updateUserInfo({req, res, next, db}) {
   const { headers, user, session } = req;
+  const {users, sessions} = db
   if (headers["content-type"] !== "application/json") {
     throw new AppError(415, "Unexpected Content Type");
   }
@@ -58,40 +59,28 @@ async function updateUserInfo(req, res, next) {
     throw new AppError(400, "Missing required arguments");
   }
   const { name, email } = JSON.parse(data);
-  const existingUser = USERS_DB.find(
-    (user) => user.email === email.trim().toLowerCase(),
-  );
+  const existingUser = users.findOne({email : email.trim().toLowerCase()});
 
   if (existingUser && existingUser.email !== session.email) {
     throw new AppError(409, "Email already taken");
   }
-  const prev = { name: user.name, email: user.email };
   const updates = { name: name, email: email.trim().toLowerCase() };
   Object.assign(user, updates);
-  writeToDB(USERS_DB_FILE, USERS_DB, (err) => {
-    if (err) {
-      Object.assign(user, prev);
-      throw new AppError(500, "something went wrong");
-    }
-    deleteTokens(session.email);
-    const { token } = createToken(user.email);
-
-    writeToDB(SESSIONS_DB_FILE, SESSIONS_DB, (err) => {
-      if (err) {
-        throw new AppError(500, "something went wrong");
-      }
-      return status200(res, () => {
-        return JSON.stringify({
-          success: true,
-          message: "user updated successfully",
-          user: { id: user.id, name: user.name, email: user.email, token },
-        });
-      });
+  await users.updateOne(user)
+    
+  await sessions.deleteMany({email: session.email})
+  const result = createSession(user.email);
+  await sessions.insertOne(result);
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "user updated successfully",
+      user: { id: user.id, name: user.name, email: user.email, token },
     });
   });
 }
 
-async function deleteUser(req, res, next) {
+async function deleteUser({req, res, next, db}) {
   const { user, session } = req;
   const index = USERS_DB.findIndex((user) => user.email === session.email);
 
@@ -121,7 +110,7 @@ async function deleteUser(req, res, next) {
   });
 }
 
-async function updatePassword(req, res) {
+async function updatePassword({req, res, db}) {
   const { method, headers, user } = req;
   if (method !== "PATCH") {
     throw new AppError(405, "Method not Allowed");

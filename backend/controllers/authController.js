@@ -7,13 +7,13 @@ const {
   USERS_DB_FILE,
   SESSIONS_DB,
   SESSIONS_DB_FILE,
-  PUBLIC_DIR,
 } = require("../utils/state");
-const { writeToDB, deleteTokens, createToken } = require("../utils/db");
+const { writeToDB, deleteTokens, createToken, createSession } = require("../utils/db");
 const path = require("path");
 const AppError = require("../middleware/AppError");
 
-async function signUp(req, res) {
+async function signUp({req, res, db}) {
+  const {sessions, users} = db
   const { method, url, headers } = req;
 
   if (method !== "POST") {
@@ -29,9 +29,7 @@ async function signUp(req, res) {
   const parsedData = JSON.parse(body);
   const { name, email, password } = parsedData;
   //verify if user containing said email exists..
-  const existingUser = USERS_DB.find(
-    (user) => user.email === email.trim().toLowerCase(),
-  );
+  const existingUser =  await users.findOne({email: email});
 
   if (existingUser) {
     throw new AppError(409, "User already exists");
@@ -53,31 +51,27 @@ async function signUp(req, res) {
     password: hashedPassword,
     salt,
     picMetaData,
-    notifications: []
   };
-  USERS_DB.push(user);
+  users.insertOne(user);
   //write to file
-  writeToDB(USERS_DB_FILE, USERS_DB, () => {
     //create a token for the user...
-    const { token } = createToken(user.email);
-    //write to DB
-    writeToDB(SESSIONS_DB_FILE, SESSIONS_DB, () => {
-      return status200(res, () => {
-        return JSON.stringify({
-          success: true,
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            token: token,
-          },
-        });
-      });
+  const session = createSession(email)
+  sessions.insertOne(session);
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        token: session.token
+      },
     });
   });
 }
 
-async function logIn(req, res) {
+async function logIn({req, res, db}) {
+  const {users, sessions} = db;
   const { headers, method } = req;
   if (method !== "POST") {
     throw new AppError(405, "Method not Allowed");
@@ -94,9 +88,7 @@ async function logIn(req, res) {
     throw new AppError(400, "Missing required arguments");
   }
   //check if user exists
-  const user = USERS_DB.find(
-    (user) => user.email === email.trim().toLowerCase(),
-  );
+  const user = await users.findOne({email});
   if (!user) {
     throw new AppError(401, "Invalid Credentials");
   }
@@ -106,39 +98,35 @@ async function logIn(req, res) {
   if (!isEqual) {
     throw new AppError(401, "Invalid Credentials");
   }
-  deleteTokens(user.email);
-  const { token } = createToken(user.email);
-
-  //write to db
-  writeToDB(SESSIONS_DB_FILE, SESSIONS_DB, () => {
-    status200(res, () => {
+  const count = await sessions.countDocuments({email});
+  if(count >= 3) {
+    throw new AppError(400, 'Multiple sessions already active. Logout from a previous device to proceed');
+  }
+  const session = createSession(user.email);
+  await sessions.insertOne(session);
+  status200(res, () => {
       return JSON.stringify({
         success: true,
         user: {
           id: user.id,
           name: user.name,
           email: user.email,
-          token,
+          token: session.token,
         },
       });
-    });
-    return;
   });
+    return;
 }
 
-async function logOut(req, res, next) {
-  const { method, user } = req;
+async function logOut({req, res, next, db}) {
+  const { method, user, session } = req;
+  const {sessions} = db
   if (method !== "POST") {
     throw new AppError(405, "Method not Allowed");
   }
-
-  //find all tokens for that user and delete
-  deleteTokens(user.email);
-
-  writeToDB(SESSIONS_DB_FILE, SESSIONS_DB, () => {
-    status200(res, () => {
-      return JSON.stringify({ success: true, message: "logout successful" });
-    });
+  await sessions.deleteOne({session});
+  status200(res, () => {
+    return JSON.stringify({ success: true, message: "logout successful" });
   });
 }
 
