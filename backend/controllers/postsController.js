@@ -11,8 +11,9 @@ const crypto = require('crypto');
 const { verifyPostAuthor, processMultipartData, handleLike } = require("../utils/postHandlers");
 const Notification = require("../middleware/Notification");
 
-async function createPost(req, res, next) {
+async function createPost({req, res, next, db}) {
     const {user} = req;
+    const {posts} = db;
     if(!user) {
         throw new AppError(401, 'Must be loggedIn to create user');
     }
@@ -39,11 +40,10 @@ async function createPost(req, res, next) {
         imagePath,
         likesCount: 0,
         commentCount: 0,
-        comments: [],
         hasLiked: [],
         createdAt: Date.now(),
     }
-    POSTS_DB.push(post);
+    await posts.insertOne(post);
     const notification = new Notification({
         message: `yout post "${post.title}" has been created successfully`,
         type: 'post_creation',

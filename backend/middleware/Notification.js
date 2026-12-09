@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { USERS_DB } = require('../utils/state');
 class Notification {
-    constructor({message, type, actorId, resourceId, recepientId, commentId, replyId}) {
+    constructor({message, type, actorId, resourceId, recepientId}) {
         this.id = crypto.randomUUID();
         this.createdAt = Date.now();
         this.read = false
@@ -9,20 +9,9 @@ class Notification {
         this.type = type;
         this.actorId = actorId;
         this.resourceId = resourceId;
-        this.commentId = commentId;
-        this.replyId = replyId
-        this.recepientId = recepientId
+        this.recipientId = recepientId
 
     }
 }
-
-const notification = new Notification({
-    message: '',
-    type: '',
-    actorId: crypto.randomUUID(),
-    resourceId: crypto.randomUUID(),
-    recepientId: crypto.randomUUID(),
-    
-});
 
 module.exports = Notification

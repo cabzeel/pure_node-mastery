@@ -1,5 +1,5 @@
 
-async function sessionModel(db) {
+async function SessionModel(db) {
     const existing = await db.listCollections({name: 'sessions'}).hasNext();
     if(!existing) {
         const sessions = await db.createCollection('sessions', {
@@ -24,9 +24,9 @@ async function sessionModel(db) {
                 }
             }
         })
-        await sessions.createindex({token: 1}, {unique: true})
+        await sessions.createIndex({token: 1}, {unique: true})
         return sessions
     }
     return db.collection('sessions')
 }
-module.exports = sessionModel
+module.exports = SessionModel
