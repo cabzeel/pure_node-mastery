@@ -6,16 +6,17 @@ const optimizeImg = require("../middleware/optimizeImg");
 const { writeToDB } = require("./db");
 const { status200 } = require("./responses");
 const Notification = require("../middleware/Notification");
+const { ObjectId } = require("mongodb");
 
-function verifyPostAuthor(req) {
+async function verifyPostAuthor(req, db) {
     const {params, user} = req;
     //verify post existence
-    const post = POSTS_DB.find(post => post.id === params.id);
+    const post = await db.posts.findOne({_id: new ObjectId(params.id)});
     if(!post) {
         throw new AppError(404, 'Resource not found');
     }
     //verify link between loggedIn user and post
-    const isAuthor = post.author.authorId === user.id;
+    const isAuthor = post.author.equals(user._id);
     if(!isAuthor) {
         throw new AppError(403, 'Forbiden, this user cannot perform this operation');
     }
@@ -36,18 +37,20 @@ async function processMultipartData(req, res) {
     return {result, imagePath};
 }
 
-async function extractPostAndComments(req, res, next) {
+async function extractPostAndComments({req, db, next}) {
     const {params} = req;
-    const {postId, commentId} = params;
-    const post = POSTS_DB.find(post => post.id === postId) 
+    const {postId, commentId, replyId} = params;
+    const {posts, comments} = db;
+    const post = await posts.findOne({_id: new ObjectId(postId)});
     if(!post) {
         throw new AppError(404, 'Resource not found');
     }
 
-    const comment = post.comments.find(com => com.id === commentId);
+    const comment = await comments.findOne({_id: new ObjectId(commentId)});
     if(!comment) {
         throw new AppError(404, 'Resource not found')
     }
+    console.log(post)
     req.post = post;
     req.postId = postId;
     req.commentId = commentId;
@@ -56,8 +59,8 @@ async function extractPostAndComments(req, res, next) {
 }
 
 function handleLike(target, targetId) {
-    if(target.hasLiked.includes(targetId)) {
-        const index = target.hasLiked.findIndex(i => i === targetId);
+    const index = target.hasLiked.findIndex(id => id.equals(targetId));
+    if(index !== -1) {
         target.hasLiked.splice(index, 1);
         target.likesCount = target.hasLiked.length;
         return 'unlike';

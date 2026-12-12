@@ -2,7 +2,7 @@
 // Mark one read/unread, mark all read, delete, and "Load more" (the server pages by limit + offset).
 // Changes show at once and roll back if the server refuses.
 import { ago, fmt, h, ico, iconBtn, toast } from "../dom.js";
-import { avatarNode, avatarOf } from "../helpers.js";
+import { publicSrc } from "../helpers.js";
 import { dayBucket, describe, messageOf } from "../notificationTypes.js";
 import {
   NOTIF_SPEC,
@@ -16,6 +16,7 @@ import {
   setUnread,
   unread,
 } from "../notifier.js";
+import { personAvatar } from "../people.js";
 import { errorBox } from "../ui.js";
 
 const failText = (e) => (e.missing ? "Route not built yet (notifications)" : e.message);
@@ -63,8 +64,10 @@ export function notificationsView() {
 
   function lead(n, t) {
     const badge = h("span", { class: "note-type" }, ico(t.icon));
-    return t.avatar !== false && n.actorName
-      ? h("div", { class: "note-lead" }, avatarNode(n.actorName, avatarOf({ avatar: n.actorAvatar })), badge)
+    // The server sends the actor as an id: personAvatar fetches the picture (people.js). A name/avatar in the payload is only a hint.
+    const hasActor = (n.actorId != null && n.actorId !== "") || n.actorName;
+    return t.avatar !== false && hasActor
+      ? h("div", { class: "note-lead" }, personAvatar(n.actorId, { name: n.actorName, avatar: publicSrc(n.actorAvatar) }), badge)
       : h("div", { class: "note-lead solo" }, badge); // system notifications have no person to show
   }
 

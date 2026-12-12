@@ -11,11 +11,13 @@ import {
   imageError,
   initialOf,
 } from "../helpers.js";
+import { remember } from "../people.js";
 import { isDev, state } from "../state.js";
 import { ask, errorBox, formCard } from "../ui.js";
 import { profileHero, profileTabs, statsCard } from "./userProfile.js";
 
 export const paintMe = () => {
+  remember(state.me); // your own posts and comments resolve from here, and pick up a new name or picture at once
   // sidebar user chip
   $("#me-name").textContent = state.me.name || "You";
   $("#me-email").textContent = state.me.email || "";

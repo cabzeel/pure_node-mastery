@@ -2,9 +2,9 @@
 import { api, many } from './api.js';
 import { ROUTES, USER_ID } from './config.js';
 import { ago, h, iconBtn, toast } from './dom.js';
-import { avatarNode, avatarOf, owner, publicSrc } from './helpers.js';
+import { authorHint, avatarNode, owner } from './helpers.js';
 import { likeControl } from './likes.js';
-import { state } from './state.js';
+import { personAvatar, whoIs } from './people.js';
 import { dlg, errorBox } from './ui.js';
 
 export const COMMENTS_SPEC = `GET    /api/posts/:id/comments   -> { success:true, data:[ { id, text, author:{ authorId, authorName }, createdAt, editedAt, canEdit, canDelete, likesCount, likedByMe, replyCount } ] }
@@ -82,13 +82,19 @@ export function openComments(p, count, onCount, focus = null) {
       const k = c.replyCount == null ? NaN : Number(c.replyCount);
       c.replyCount = Number.isFinite(k) ? k : undefined; // a number, or undefined = "the server didn't say". Those are NOT the same as 0.
     }
-    const name = String(c.author?.authorName ?? c.authorName ?? 'Someone');
-    const mineC = String(c.author?.authorId ?? c.authorId) === USER_ID;
+    // The server sends the author as an id: the name and picture are fetched once per person (people.js) and fill in a moment later.
+    const aid = owner(c);
+    const hint = authorHint(c);
+    const mineC = aid !== undefined && String(aid) === USER_ID;
+    const nameEl = h('strong', {}, hint.name || (aid !== undefined ? '…' : 'Someone'));
     const pic =
-      publicSrc(c.author?.authorImage ?? c.authorImage ?? c.author?.image) ||
-      (mineC && state.me ? avatarOf(state.me) : '');
+      aid !== undefined
+        ? personAvatar(aid, hint, (who) => {
+            nameEl.textContent = who.name || '…';
+          })
+        : avatarNode(hint.name || 'Someone', hint.avatar);
     const textEl = h('span', {}, String(c.text ?? ''));
-    const view = h('p', {}, h('strong', {}, name), ' ', textEl);
+    const view = h('p', {}, nameEl, ' ', textEl);
     const meta = h('small', { class: 'muted' });
     const drawMeta = () => {
       meta.textContent = [
@@ -122,8 +128,8 @@ export function openComments(p, count, onCount, focus = null) {
         {
           type: 'button',
           class: 'link muted-link',
-          onclick: () =>
-            setTarget({ parent: parent || c, name, mention: Boolean(parent) }),
+          onclick: async () =>
+            setTarget({ parent: parent || c, name: (await whoIs(aid, hint)).name || 'Someone', mention: Boolean(parent) }), // the name is read when you tap, so it is the real one
         },
         'Reply',
       );
@@ -173,7 +179,7 @@ export function openComments(p, count, onCount, focus = null) {
     const el = h(
       'div',
       { class: 'comment', 'data-cid': String(c.id) },
-      avatarNode(name, pic),
+      pic,
       h(
         'div',
         { class: 'comment-body' },

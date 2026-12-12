@@ -11,6 +11,7 @@ if (!TOKEN) endSession(); // drop any leftover junk
 export const PICTURE_SET = 'PATCH'; // how a picture is set: PATCH, because every user already has a picture (the default one), so setting one is an update
 export const ROUTES = {
   users: '/api/users',                        // GET (master admin only) -> all users ; GET ?q=ada (any logged-in user) -> [{ id, name }] only, used to find someone to share with ; /:id -> DELETE
+  user: (id) => `/api/users/${encodeURIComponent(id)}`, // GET -> { id, name, picture... } profile fields of ANY user. This is how an author / actor id (all the server sends) becomes a name and a picture: see people.js
   profile: `/api/users/${USER_ID}`,           // GET | PATCH {name,email} | DELETE
   password: `/api/users/${USER_ID}/password`, // PATCH {currentPassword,newPassword}
   picture: `/api/users/${USER_ID}/picture`,   // POST multipart {avatar} | DELETE (back to default). Reading it = the path on GET /api/users/:id

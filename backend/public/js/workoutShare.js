@@ -10,7 +10,8 @@
 import { api, many } from "./api.js";
 import { ROUTES, USER_ID } from "./config.js";
 import { h, toast } from "./dom.js";
-import { authorOf, authorPic, avatarNode, avatarOf, owner } from "./helpers.js";
+import { authorHint, avatarNode, avatarOf, owner } from "./helpers.js";
+import { whoIs } from "./people.js";
 import { dlg, errorBox } from "./ui.js";
 import { DEFAULT_LIFESPAN, LIFESPANS, expiresMs, fmtRemaining } from "./workouts.js";
 
@@ -31,6 +32,7 @@ const MAX_RESULTS = 8;
 // Anything a server might call a user -> { id, name, avatar }
 const person = (u) => ({
   id: String(u.id ?? u._id ?? ""),
+  bare: !(u.name || u.username), // true = the server sent only an id: the name is fetched (hydrate below)
   name: String(u.name || u.username || "Member"),
   avatar: avatarOf(u),
   exp: expiresMs(u.expiresAt), // epoch ms the share ends, or null (search results have none)
@@ -107,14 +109,27 @@ export function shareDialog(workout, { onChange } = {}) {
   /* ---- finding people ---- */
   async function feedAuthors() {
     if (!feedPeople) {
-      const seen = new Map();
+      const seen = new Map(); // post authors arrive as ids: look each one up (people.js caches, so the feed's own lookups are reused)
       for (const p of many(await api("GET", ROUTES.posts))) {
         const id = owner(p);
-        if (id != null && !seen.has(String(id))) seen.set(String(id), person({ id, name: authorOf(p), avatar: authorPic(p) }));
+        if (id != null && !seen.has(String(id))) seen.set(String(id), authorHint(p));
       }
-      feedPeople = [...seen.values()];
+      const people = await Promise.all([...seen].map(async ([id, hint]) => {
+        const u = await whoIs(id, hint);
+        return u.gone ? null : person({ id, name: u.name, avatar: u.avatar });
+      }));
+      feedPeople = people.filter(Boolean);
     }
     return feedPeople;
+  }
+  // A share row that came back as an id only gets its name and picture from GET /api/users/:id
+  function hydrate(list) {
+    for (const u of list)
+      if (u.bare)
+        whoIs(u.id).then((p) => {
+          Object.assign(u, { name: p.name, avatar: p.avatar || u.avatar, bare: false });
+          draw();
+        });
   }
   async function findPeople(q) {
     let list = [];
@@ -215,6 +230,7 @@ export function shareDialog(workout, { onChange } = {}) {
   (async () => {
     try {
       shared = many(await api("GET", ROUTES.share(workout.id))).map(person);
+      hydrate(shared);
       draw();
     } catch (e) {
       body.replaceChildren(errorBox(e, SHARE_SPEC), done);

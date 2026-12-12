@@ -16,7 +16,7 @@ function getUser({req, res, next, db}) {
   return status200(res, () => {
     return JSON.stringify({
       success: true,
-      user: { name: user.name, email: user.email, id: user.id, imageUrl: user.picMetaData.filepath }
+      user: { name: user.name, email: user.email, id: user._id, imageUrl: user.picMetaData.filepath }
     });
   });
 }
@@ -33,7 +33,7 @@ function getUserFromQuery({req, res, db}) {
       const fetchedUser = {
         name: user.name,
         iagePath: user.picMetaData.filepath,
-        id: user.id
+        id: user._id
       }
       users.push(fetchedUser)
     }
@@ -75,7 +75,7 @@ async function updateUserInfo({req, res, next, db}) {
     return JSON.stringify({
       success: true,
       message: "user updated successfully",
-      user: { id: user.id, name: user.name, email: user.email, token },
+      user: { id: user._id, name: user.name, email: user.email, token },
     });
   });
 }

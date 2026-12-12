@@ -5,7 +5,8 @@ import { api, one } from "../api.js";
 import { ROUTES, USER_ID } from "../config.js";
 import { safeId } from "../deepLinks.js";
 import { h } from "../dom.js";
-import { authorOf, owner } from "../helpers.js";
+import { authorHint, owner } from "../helpers.js";
+import { withPerson } from "../people.js";
 import { errorBox } from "../ui.js";
 import { workoutCard } from "../workoutCard.js";
 import { expiresMs, fmtRemaining } from "../workouts.js";
@@ -43,10 +44,13 @@ export function workoutView(rawId) {
     const shared = Boolean(w.sharedBy) || (owner(w) !== undefined && String(owner(w)) !== USER_ID);
     const until = expiresMs(w.sharedUntil);
     const left = until == null ? "" : until - Date.now() <= 0 ? "Access has ended" : `Access ends in ${fmtRemaining(until - Date.now())}`;
+    // Who shared it arrives as an id (sharedBy: id or { id }, else the owner): the name is fetched and fills the banner in.
+    const sb = w.sharedBy;
+    const sharerId = sb && typeof sb === "object" ? (sb.id ?? owner(w)) : (sb ?? owner(w));
+    const by = h("span", {}, "Shared with you");
+    if (shared) withPerson(sharerId, { name: sb?.name || authorHint(w).name, avatar: authorHint(w).avatar }, (p) => (by.textContent = p.loading ? "Shared with you" : `Shared with you by ${p.name}`));
     slot.replaceChildren(
-      ...(shared
-        ? [h("div", { class: "wk-banner" }, h("span", {}, `Shared with you by ${w.sharedBy?.name || authorOf(w) || "someone"}`), left && h("small", {}, left))]
-        : []),
+      ...(shared ? [h("div", { class: "wk-banner" }, by, left && h("small", {}, left))] : []),
       workoutCard(w), // no actions passed: read-only
     );
   }

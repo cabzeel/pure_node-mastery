@@ -35,7 +35,6 @@ async function signUp({req, res, db}) {
     throw new AppError(409, "User already exists");
   }
   // create user object
-  const id = crypto.randomUUID();
   const salt = crypto.randomBytes(16).toString("hex");
   const hashedPassword = await passwordHash(password, salt);
   //prepare path for future profile pic upload
@@ -45,7 +44,6 @@ async function signUp({req, res, db}) {
     size: 0,
   };
   const user = {
-    id,
     name: name.trim(),
     email: email.trim().toLowerCase(),
     password: hashedPassword,
@@ -61,7 +59,7 @@ async function signUp({req, res, db}) {
     return JSON.stringify({
       success: true,
       user: {
-        id: user.id,
+        id: user._id,
         name: user.name,
         email: user.email,
         token: session.token
@@ -108,7 +106,7 @@ async function logIn({req, res, db}) {
       return JSON.stringify({
         success: true,
         user: {
-          id: user.id,
+          id: user._id,
           name: user.name,
           email: user.email,
           token: session.token,

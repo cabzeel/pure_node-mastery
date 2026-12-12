@@ -7,27 +7,25 @@ async function CommentModel(db) {
         $jsonSchema: {
           bsonType: "object",
           required: [
-            "id",
             'parentCommentId',
             "text",
             "createdAt",
-            "authorId",
+            "author",
             "hasLiked",
             "likesCount",
             "postId",
           ],
           properties: {
-            id: { bsonType: "string" },
             parentCommentId: {
                 bsonType: ['null', 'objectId']
             },
             text: { bsonType: "string" },
-            createdAt: { bsonType: "number" },
-            authorId: { bsonType: "objectId" },
+            createdAt: { bsonType: "date" },
+            author: { bsonType: "objectId" },
             hasLiked: {
               bsonType: "array",
               items: {
-                bsonType: "string",
+                bsonType: "objectId",
               },
             },
             postId: {

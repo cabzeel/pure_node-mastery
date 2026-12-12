@@ -24,7 +24,7 @@ async function extractTokenAndUser({req, res, next, db}) {
     if(idleExpired || isExpired) {
         //delete session
         await sessions.deleteOne({token: tokenParam});
-        throw AppError(401, 'expired session, please login')
+        throw new AppError(401, 'expired session, please login')
     }
     session.expiresAt = now + IDLE_TIMEOUT;
     await sessions.updateOne({token: tokenParam}, {$set: {

@@ -33,6 +33,7 @@ export const ICONS = {
   bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
   check: 'M20 6L9 17l-5-5',
   share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
+  reply: 'M9 14L4 9l5-5M20 20v-7a4 4 0 0 0-4-4H4',
 };
 export const ico = (name) => {
   const NS = 'http://www.w3.org/2000/svg';

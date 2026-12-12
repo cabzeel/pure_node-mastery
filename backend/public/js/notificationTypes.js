@@ -9,19 +9,27 @@
 //   avatar  false = don't show the actor's avatar (the notification is about the recipient themselves)
 //   note    optional second line. Only for things a fixed sentence can't say, like a countdown that keeps changing
 // To support a new type, add ONE entry here. A type that isn't listed still shows its message, with a bell and no link.
-import { postLink, workoutLink } from "./deepLinks.js";
+import { commentRef, postLink, safeId, workoutLink } from "./deepLinks.js";
 import { expiresMs, fmtRemaining } from "./workouts.js";
 
-// commentId = the comment (or reply) the notification is about; parentId = its top-level comment, when it is a reply.
-// Without a commentId the link still opens the right post.
-const commentTarget = (n) => postLink(n.targetId, { commentId: n.commentId, parentId: n.parentId });
+// The ids a comment or reply notification carries are sorted out in deepLinks.js (commentRef): post -> comment -> reply.
+// Like and comment are lenient: without a comment id the link still opens the right post.
+const commentTarget = (n) => postLink(n.targetId, commentRef(n));
+// A reply is PRECISE or nowhere: it needs the post, the comment it sits under AND the reply itself. Missing any of them, there is no link.
+const replyTarget = (n) => {
+  const { commentId, parentId } = commentRef(n);
+  return safeId(commentId) && safeId(parentId) ? postLink(n.targetId, { commentId, parentId }) : null;
+};
 
 export const TYPES = {
   // A like on a post OR on a comment/reply. For a comment like the server also sends commentId (and parentId for a reply),
   // so the post opens with its comments panel on that comment, highlighted. For a post like those are absent: the plain post.
   like: { icon: "heart", href: commentTarget },
-  // A comment or reply that was written.
+  // A comment that was written on a post.
   comment: { icon: "comment", href: commentTarget },
+  // A reply that was written under a comment. Opens the post, that comment's replies, and highlights this reply:
+  // #/post/:postId/comment/:commentId/reply/:replyId  (the chain of /api/posts/:postId/comments/:commentId/replies/:replyId).
+  reply: { icon: "reply", href: replyTarget },
   // Goes ONLY to the post's author, who is also the actor, so no avatar.
   post_creation: { icon: "edit", avatar: false, href: (n) => postLink(n.targetId) },
   share: {

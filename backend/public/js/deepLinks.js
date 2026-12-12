@@ -5,13 +5,29 @@
 //
 //   #/post/:postId                              the post
 //   #/post/:postId/comment/:commentId           the post, comments open, that comment highlighted
-//   #/post/:postId/comment/:parentId/reply/:replyId   same, for a reply (its parent comment opens first)
+//   #/post/:postId/comment/:parentId/reply/:replyId   same, for a reply (its parent comment opens first).
+//        This is the same chain as the API path /api/posts/:postId/comments/:commentId/replies/:replyId: post, then comment, then reply.
 //   #/workout/:workoutId                        a workout (yours, or one shared with you)
 
 // Ids come from the server (or from whatever is typed in the address bar) and end up inside a URL, so only plain id
 // characters are allowed: no "/", "?", "#", spaces or "..". Anything else is treated as "no such id".
 const ID = /^[\w-]{1,64}$/;
 export const safeId = (v) => (v != null && ID.test(String(v)) ? String(v) : null);
+
+// A notification about a comment or a reply carries up to three ids, and servers name them differently. They are read in ONE place:
+//   resourceId (read as targetId)   the post
+//   replyId                         the reply, when the notification is about one. Then commentId is the comment it sits under.
+//   commentId / parentId            older shape: commentId = what was written, parentId = its top-level comment (only for a reply)
+// Returns { commentId, parentId? } as postLink() wants it: for a reply, commentId is the REPLY and parentId its comment.
+// A reply whose parent comment is unknown gives {}: the post opens plainly, rather than pointing at a comment that is not there.
+export function commentRef(n) {
+  const reply = safeId(n.replyId);
+  if (reply) {
+    const parent = safeId(n.parentId) || safeId(n.commentId);
+    return parent ? { commentId: reply, parentId: parent } : {};
+  }
+  return { commentId: n.commentId, parentId: n.parentId };
+}
 
 // null = "can't point at it precisely", so the caller shows no link at all (never a generic list).
 export function postLink(postId, { commentId, parentId } = {}) {

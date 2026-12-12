@@ -3,434 +3,561 @@ const AppError = require("../middleware/AppError");
 const multipartStreamParser = require("../middleware/multipart_processor");
 const optimizeImg = require("../middleware/optimizeImg");
 const { writeToDB } = require("../utils/db");
-const { cleanAndValidateFields, getRequestData, sendNotification } = require("../utils/parser");
+const {
+  cleanAndValidateFields,
+  getRequestData,
+  sendNotification,
+} = require("../utils/parser");
 const { status200 } = require("../utils/responses");
-const { USERS_DB, POSTS_DB, POSTS_DB_FILE, PUBLIC_DIR, USERS_DB_FILE } = require("../utils/state");
-const path = require('path')
-const crypto = require('crypto');
-const { verifyPostAuthor, processMultipartData, handleLike } = require("../utils/postHandlers");
+const {
+  USERS_DB,
+  POSTS_DB,
+  POSTS_DB_FILE,
+  PUBLIC_DIR,
+  USERS_DB_FILE,
+} = require("../utils/state");
+const path = require("path");
+const crypto = require("crypto");
+const {
+  verifyPostAuthor,
+  processMultipartData,
+  handleLike,
+} = require("../utils/postHandlers");
 const Notification = require("../middleware/Notification");
+const { ObjectId } = require("mongodb");
+const { createConnection } = require("net");
 
-async function createPost({req, res, next, db}) {
-    const {user} = req;
-    const {posts} = db;
-    if(!user) {
-        throw new AppError(401, 'Must be loggedIn to create user');
-    }
-    const parser = new multipartStreamParser(req, res);
-    const {filepath, fields} = await parser.startParsing();
-  
-    const result = await cleanAndValidateFields(fields);
-    const { title, body, category, allowComments, tags} = result;
-    const imagePath = await optimizeImg(filepath, 'postPic');
-    const authorId = user.id;
-    const id = crypto.randomUUID();
-    const post = {
-        title,
-        body,
-        category,
-        allowComments,
-        tags,
-        id: id,
-        author: {
-            authorId: authorId,
-            authorName: user.name,
-            authorImage: user.imagePath
-        },
-        imagePath,
-        likesCount: 0,
-        commentCount: 0,
-        hasLiked: [],
-        createdAt: Date.now(),
-    }
-    await posts.insertOne(post);
-    const notification = new Notification({
-        message: `yout post "${post.title}" has been created successfully`,
-        type: 'post_creation',
-        actorId: user.id,
-        resourceId: post.id,
-        recepientId: user.id
-    })
-    user.notifications.push(notification);
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    await writeToDB(USERS_DB_FILE, USERS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'Post created successfully'});
-    })
+async function createPost({ req, res, next, db }) {
+  const { user } = req;
+  const { posts, notifications, users } = db;
+  if (!user) {
+    throw new AppError(401, "Must be loggedIn to create user");
+  }
+  const parser = new multipartStreamParser(req, res);
+  const { filepath, fields } = await parser.startParsing();
+
+  const result = await cleanAndValidateFields(fields);
+  const { title, body, category, allowComments, tags } = result;
+  const imagePath = await optimizeImg(filepath, "postPic");
+  const author = user._id;
+  const post = {
+    title,
+    body,
+    category,
+    allowComments,
+    tags,
+    author: author,
+    imagePath,
+    likesCount: 0,
+    commentCount: 0,
+    hasLiked: [],
+    createdAt: Date.now(),
+  };
+  await posts.insertOne(post);
+  const notification = new Notification({
+    message: `yout post "${post.title}" has been created successfully`,
+    type: "post_creation",
+    actorId: user._id,
+    resourceId: post._id,
+    recipientId: user.id,
+  });
+  await notifications.insertOne(notification);
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "Post created successfully",
+    });
+  });
 }
 
-async function getPosts(req, res, next) {
-    const {user} = req;
-    let posts = [];
-    for (const post of POSTS_DB) {
-        const publicPost = {
-            title: post.title,
-            body: post.body,
-            category:post.category,
-            imagePath: post.imagePath,
-            tags: post.tags,
-            id: post.id,
-            author: {
-                authorId: post.author.authorId,
-                authorName: post.author.authorName,
-                authorImage: post.author.authorImage
-            },
-            likesCount: post.hasLiked.length,
-            commentCount: post.commentCount,
-            createdAt: post.createdAt,
-            likedByMe: post.hasLiked.includes(user.id) ? true : false
-        }
-        posts.push(publicPost);
-    }
-    return status200(res, () => {
-       return JSON.stringify({
-            success: true,
-            data: posts,
-        })
-    })
+async function getPosts({ req, res, next, db }) {
+  const { user } = req;
+  const { posts } = db;
+  const postsArray = await posts.find({}).toArray();
+  let returnedPosts = [];
+  for (const post of postsArray) {
+    const publicPost = {
+      title: post.title,
+      body: post.body,
+      category: post.category,
+      imagePath: post.imagePath,
+      tags: post.tags,
+      id: post._id,
+      author: post.author,
+      likesCount: post.hasLiked.length,
+      commentCount: post.commentCount,
+      createdAt: post.createdAt,
+      likedByMe: post.hasLiked.includes(user.id) ? true : false,
+    };
+    returnedPosts.push(publicPost);
+  }
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      data: returnedPosts,
+    });
+  });
 }
 
-async function getSinglePost(req, res, next) {
-    const {user, params} = req;
-    const post = POSTS_DB.find(post => post.id === params.id);
-    if(!post) {
-        throw new AppError(404, 'Post not found..')
-    }
-    return status200(res, () => {
-        return JSON.stringify({
-            success: true, 
-            data: {
-                title: post.title,
-                id: post.id,
-                category: post.category,
-                body: post.body,
-                tags: post.tags,
-                author: {
-                    authorId: post.author.authorId,
-                    authorName: post.author.authorName,
-                    authorImage: post.authorImage
-                },
-                allowComments: post.allowComments,
-                imagePath: post.imagePath
-            }}
-        )}
-    );
+async function getSinglePost({ req, res, next, db }) {
+  const { user, params } = req;
+  const { posts , comments} = db;
+  const post = await posts.findOne({ _id: new ObjectId(params.id) });
+  const commentArr = await posts.find({postId: post._id}).toArray();
+  if (!post) {
+    throw new AppError(404, "Post not found..");
+  }
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      data: {
+        title: post.title,
+        id: post._id,
+        category: post.category,
+        body: post.body,
+        tags: post.tags,
+        author: post.author,
+        allowComments: post.allowComments,
+        imagePath: post.imagePath,
+        likedByMe : post.hasLiked.some(id => id.equals(user._id)),
+        commentCount: post.commentCount,
+        likesCount: post.hasLiked.length,
+        comments: commentArr
+      },
+    });
+  });
 }
 
-async function editPost(req, res, next) {
-    const post = verifyPostAuthor(req)
-    const {result, imagePath} = await processMultipartData(req, res);
-    Object.assign(post, result);
-    if(imagePath !== '') {
-        const oldImgPath = path.join(PUBLIC_DIR, post.imagePath);
-        if(existsSync(oldImgPath)) {
-        unlinkSync(oldImgPath);
+async function editPost({ req, res, next, db }) {
+  const post = await verifyPostAuthor(req, db);
+  const { posts } = db;
+  const { result, imagePath } = await processMultipartData(req, res);
+  Object.assign(post, result);
+  if (imagePath !== "") {
+    const oldImgPath = path.join(PUBLIC_DIR, post.imagePath);
+    if (existsSync(oldImgPath)) {
+      unlinkSync(oldImgPath);
     }
-    }
-    //write changes to database...
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
+  }
+  //write changes to database...
+  await posts.updateOne(
+    { _id: post._id },
+    {
+      $set: {
+        title: post.title,
+        body: post.body,
+        category: post.category,
+        tags: post.tags,
+        allowComments: post.allowComments,
+        imagePath: imagePath !== "" ? imagePath : post.imagePath,
+      },
+    },
+  );
 
-    return status200(res, () => JSON.stringify({success: true, post: {
+  return status200(res, () =>
+    JSON.stringify({
+      success: true,
+      post: {
         title: post.title,
         body: post.body,
         category: post.category,
         tags: post.tags,
         imagePath: post.imagePath,
-        allowComments: post.allowComments
-    }}))
+        allowComments: post.allowComments,
+      },
+    }),
+  );
 }
 
-async function deletePost(req, res, next) {
-    const {user, params} = req;
-    const post = verifyPostAuthor(req);
-
-    const index = POSTS_DB.findIndex(post => post.id === params.id)
-    if(index === -1) {
-        throw new AppError(404, 'Resource does not exist...');
-    }
-    POSTS_DB.splice(index, 1);
-    await writeToDB(USERS_DB_FILE, USERS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'Post deleted successfully'
-
-        })
-    })
+async function deletePost({ req, res, db }) {
+  const { params, user} = req;
+  const { posts, comments, notifications } = db;
+  
+  const post = await posts.findOne({_id: new ObjectId(params.id)})
+  if(!post) {
+    throw new AppError(404, 'Resource not found');
+  }
+  if(!user._id.equals(post.author)) {
+    throw new AppError(403, 'Forbidden, this user canot perform this action')
+  }
+  await comments.deleteMany({postId: post._id})
+  await notifications.deleteMany({resourceId: post._id});
+  await posts.deleteOne({ _id: post._id });
+  
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "Post deleted successfully",
+    });
+  });
 }
 
-async function likePost(req, res) {
-    const {user, params} = req
-    const post = POSTS_DB.find(post => post.id === params.id);
-    if(!post) {
-        throw new AppError(404, 'resource not found');
-    }
-    if(!post.hasLiked) {
-        post.hasLiked = [];
-    }
-    const result = handleLike(post, user.id);
-    if(result === 'like' && user.id !== post.author.authorId) {
-        const {notification, author} = sendNotification({
-            message: `${user.name} Just liked your post`,
-            type: 'like',
-            actorId: user.id,
-            resourceId: post.id,
-            recepientId: post.author.authorId,
-            authorId: post.author.authorId
-        })
-       author.notifications.push(notification);
-       await writeToDB(USERS_DB_FILE,USERS_DB);
-    }
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, likesCount: post.likesCount})
-    })
+async function likePost({ req, res, db }) {
+  const { user, params } = req;
+  const { posts, notifications } = db;
+  const post = await posts.findOne({ _id: new ObjectId(params.id) });
+  if (!post) {
+    throw new AppError(404, "resource not found");
+  }
+  if (!post.hasLiked) {
+    post.hasLiked = [];
+  }
+  const result = handleLike(post, user._id);
+  if (result === "like" && !user._id.equals(post.author)) {
+    const notification = sendNotification({
+      message: `${user.name} Just liked your post`,
+      type: "like",
+      actorId: user._id,
+      resourceId: post._id,
+      recipientId: post.author,
+    });
+    await notifications.insertOne(notification);
+  }
+  await posts.updateOne(
+    { _id: post._id },
+    {
+      $set: {
+        hasLiked: post.hasLiked,
+        likesCount: post.hasLiked.length,
+      },
+    },
+  );
+  return status200(res, () => {
+    return JSON.stringify({ success: true, likesCount: post.likesCount });
+  });
 }
 
 //Comments...create comment, edit comment, delete comment, fetch all comments
 //create comment
-async function createComment(req, res) {
-    const {user, params} = req;
-    const post = POSTS_DB.find(post => post.id === params.id);
-    if(!post) {
-        throw new AppError(404, 'Resource not found');
-    }
-    //get request data..
-    const data = await getRequestData(req, res);
-    const parsedData = JSON.parse(data);
-    const id = crypto.randomUUID();
-    const createdAt = Date.now();
-    const comment = {
-        id,
-        text: parsedData.text.trim(),
-        createdAt,
-        author: {
-            authorId: user.id,
-            authorName: user.name,
-            authorImg: user.imagePath
-        },
-        hasLiked:[],
-        replies: [],
-        likesCount: 0,
-        replyCount: 0
-
-    }
-    post.comments.push(comment);
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    if(user.id !== post.author.authorId) {
-        const {notification, author} = sendNotification({
-            message: `${user.name} Commented on your post`,
-            type: 'comment',
-            actorId: user.id,
-            resourceId: post.id,
-            commentId: comment.id,
-            recepientId: post.author.authorId,
-            authorId: post.author.authorId
-        })
-        author.notifications.push(notification);
-        await writeToDB(USERS_DB_FILE, USERS_DB);
-    }
-    return status200(res, () => {
-       return JSON.stringify({success: true, message: 'comment created successfully'});
-    })
-}
-
-async function getComments(req, res) {
-    const {params} = req;
-    const post = POSTS_DB.find(post => post.id === params.id);
-    if(!post) {
-        throw new AppError(404, 'Resource not found')
-    }
-    let comments = [];
-    for(const {id, text, createdAt, author, replies, replyCount} of post.comments) {
-        const publicComment = {
-            id, text, createdAt, author, replies, replyCount
-        }
-        comments.push(publicComment)
-    }
-    return status200(res, () => {
-        return JSON.stringify({
-            success: true,
-            comments
-        })
-    })
-
-}
-
-async function getSingleComment(req, res) {
-    const {comment} = req
-    return status200(res, () => {
-        return JSON.stringify({
-            success: true,
-            comment: comment
-        })
-    })
-}
-
-async function editComment(req, res) {
-    const {comment} = req;
-    const data = await getRequestData(req, res);
-    const {text} = JSON.parse(data);
-
-    comment.text = text.trim();
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, () => {
-        return JSON.stringify({
-            success: true, 
-            comment: comment,
-        })
-    })
-}
-
-async function deleteComment(req, res) {
-    const  {post, commentId, user, comment} = req;
-    if(user.id !== post.author.authorId && user.id !== comment.author.authorId) {
-        throw new AppError(403, 'Forbiden access to resource')
-    }
-    const commentIndex = post.comments.findIndex(comment => comment.id === commentId);
-    if(commentIndex === -1) {
-        throw new AppError(404, 'resource not found');
-    }
-    post.comments.splice(commentIndex, 1);
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'comment deleted successfully'});
+async function createComment({ req, res, db }) {
+  const { user, params } = req;
+  const { posts, comments, notifications } = db;
+  const post = await posts.findOne({ _id: new ObjectId(params.id) });
+  if (!post) {
+    throw new AppError(404, "Resource not found");
+  }
+  //get request data..
+  const data = await getRequestData(req, res);
+  const parsedData = JSON.parse(data);
+  const createdAt = Date.now();
+  const comment = {
+    text: parsedData.text.trim(),
+    createdAt,
+    author: user._id,
+    hasLiked: [],
+    likesCount: 0,
+    parentCommentId: null,
+    postId: post._id,
+  };
+  await comments.insertOne(comment);
+  if (!user._id.equals(post.author)) {
+    const notification = sendNotification({
+      message: `${user.name} Commented on your post`,
+      type: "comment",
+      actorId: user._id,
+      resourceId: comment._id,
+      recipientId: post.author,
     });
+    await notifications.insertOne(notification);
+  }
+  await posts.updateOne(
+    { _id: new ObjectId(post._id) },
+    {
+      $inc: {
+        commentCount: 1,
+      },
+    },
+  );
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "comment created successfully",
+    });
+  });
 }
 
-async function likeComment(req, res, next) {
-    const {user, comment} = req
-    const result  = handleLike(comment, user.id);
-    if(result === 'like' && comment.author.authorId !== user.id) {
-        const {notification, author} = sendNotification({
-            message: `${user.name} Just liked your comment`,
-            type: 'like',
-            actorId: user.id,
-            resourceId: comment.id,
-            recepientId: comment.author.authorId,
-            authorId: comment.author.authorId
-        })
-        author.notifications.push(notification)
-    }
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    await writeToDB(USERS_DB_FILE, USERS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, likesCount: comment.likesCount})
-    })
+async function getComments({ req, res, db }) {
+  const { params } = req;
+  const { posts, comments } = db;
+  const post = await posts.findOne({ _id: new ObjectId(params.id) });
+  if (!post) {
+    throw new AppError(404, "Resource not found");
+  }
+
+  const commentsArr = await comments.find({ postId: post._id }).toArray();
+  let publicComments = [];
+  for (const {
+    _id,
+    text,
+    createdAt,
+    author,
+    parentCommentId,
+    hasLiked,
+    likesCount,
+    postId,
+  } of commentsArr) {
+    const publicComment = {
+      text,
+      createdAt,
+      author,
+      id: _id,
+      parentCommentId,
+      hasLiked,
+      likesCount,
+      postId,
+    };
+    publicComments.push(publicComment);
+  }
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      comments: publicComments,
+    });
+  });
 }
 
-async function createReply(req, res) {
-    const {post, comment, user} = req;
-    const data = await getRequestData(req, res);
-    const {text} = JSON.parse(data);
-
-    const id = crypto.randomUUID();
-    const reply = {
-        id: id,
-        text: text.trim(),
-        author: {
-            authorId: user.id,
-            authorName: user.name,
-            authorImage: user.imagePath
-        },
-        createdAt: Date.now(),
-        hasLiked: [],
-        likesCount:0
-    }
-    comment.replies.push(reply);
-    comment.replyCount = comment.replies.length;
-
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    if(reply.author.id !== user.id) {
-        const {notification, author} = sendNotification({
-            message: `${user.name} replied to your comment`,
-            type: 'reply',
-            actorId: user.id,
-            resourceId: reply.id,
-            recepientId: comment.author.authorId,
-            authorId: comment.author.authorId
-        })
-        author.notifications.push(notification);
-        writeToDB(USERS_DB_FILE, USERS_DB);
-    }
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'reply Created successfully'})
-    })
+async function getSingleComment({ req, res }) {
+  const { comment } = req;
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      comment: comment,
+    });
+  });
 }
 
-async function getReplies(req, res) {
-    const {comment} = req;
-    return status200(res, () => {
-        return JSON.stringify({success: true, data: comment.replies})
-    })
-}
-async function editReply(req, res) {
-    const {comment, params} = req;
-    const {replyId} = params;
-    const reply = comment.replies.find(rep => rep.id === replyId);
-    if(!reply) {
-        throw new AppError(404, 'Resource not found...in reply')
-    }
-    const data = await getRequestData(req, res);
-    const {text} = JSON.parse(data);
-    reply.text = text.trim();
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'reply edited successfully'});
-    })
+async function editComment({ req, res, db }) {
+  const { comment } = req;
+  const data = await getRequestData(req, res);
+  const { text } = JSON.parse(data);
 
-}
-
-async function getSingleReply(req, res) {
-    const {comment, replyId} = req;
-    const reply = comment.replies.find(rep => rep.id === replyId);
-    if(!reply) {
-        throw new AppError(404, 'Resource not found');
-    }
-    return status200(res, ()=> {
-        return JSON.stringify({success: true,  reply})
-    })
+  comment.text = text.trim();
+  await db.comments.updateOne(
+    { _id: comment._id },
+    {
+      $set: {
+        text: comment.text,
+      },
+    },
+  );
+  const { _id, ...rest } = comment;
+  const frontCom = { id: _id, ...rest };
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      comment: frontCom,
+    });
+  });
 }
 
-async function deleteReply(req, res) {
-    const {comment, params} = req;
-    const {replyId} = params;
-
-    const index = comment.replies.findIndex(i => i.id === replyId);
-
-    if(index === -1) {
-        throw new AppError(404, 'Reply not found');
+async function deleteComment({ req, res, db }) {
+  const { post, commentId, user, comment } = req;
+  if (!user._id.equals(post.author) && !user._id.equals(comment.author)) {
+    throw new AppError(403, "Forbiden access to resource");
+  }
+  const replyResult = await db.comments.deleteMany({ parentCommentId: comment._id });
+  
+  const commentResult = await db.comments.deleteOne({ _id: comment._id });
+  await db.posts.updateOne({_id: post._id}, {
+    $inc: {
+        commentCount: -(replyResult.deletedCount + commentResult.deletedCount)
     }
-    comment.replies.splice(index, 1);
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    return status200(res, ()=> {
-        return JSON.stringify({success: true, message: 'Reply deleted successfully'})
-    })
-}
-async function likeReply(req, res) {
-    
-    const {user, params, comment} = req;
-    const {replyId} = params;
-    const reply = comment.replies.find(rep => rep.id === replyId);
-
-    if(!reply) {
-        throw new AppError(404, 'Resource not found...like');
-    }
-    const result =  handleLike(reply, user.id);
-    if(result === 'like' && reply.author.id !== user.id) {
-        const {notification, author} = sendNotification({
-            message: `${user.name} Just liked your comment`,
-            type: 'like',
-            actorId: user.id,
-            resourceId: reply.id,
-            recepientId: reply.author.authorId,
-            authorId: reply.author.authorId
-        })
-        author.notifications.push(notification)
-    }
-    await writeToDB(POSTS_DB_FILE, POSTS_DB);
-    await writeToDB(USERS_DB_FILE, USERS_DB);
-    return status200(res, () => {
-        return JSON.stringify({success: true, likesCount: post.likesCount})
-    })
+  })
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "comment deleted successfully",
+    });
+  });
 }
 
-module.exports = {createPost, getPosts, editPost, getSinglePost, deletePost, likePost, createComment, getComments, getSingleComment, deleteComment, editComment, likeComment, createReply, getReplies, editReply, getSingleReply, deleteReply, likeReply}
+async function likeComment({ req, res, db }) {
+  console.log('here')
+  const { user, comment } = req;
+  const result = handleLike(comment, user._id);
+  if (result === "like" && !comment.author.equals(user._id)) {
+    const notification = sendNotification({
+      message: `${user.name} Just liked your comment`,
+      type: "like",
+      actorId: user._id,
+      resourceId: comment._id,
+      recipientId: comment.author,
+    });
+    await db.notifications.insertOne(notification);
+  }
+  await db.comments.updateOne(
+    { _id: comment._id },
+    {
+      $set: {
+        hasLiked: comment.hasLiked,
+        likesCount: comment.hasLiked.length,
+      },
+    },
+  );
+  return status200(res, () => {
+    return JSON.stringify({ success: true, likesCount: comment.likesCount });
+  });
+}
+
+async function createReply({ req, res, db }) {
+  const { post, comment, user } = req;
+  const data = await getRequestData(req, res);
+  const { text } = JSON.parse(data);
+
+  const reply = {
+    text: text.trim(),
+    author: user._id,
+    createdAt: Date.now(),
+    hasLiked: [],
+    likesCount: 0,
+    parentCommentId: comment._id
+  };
+  await db.comments.insertOne(reply);
+
+  if (!comment.author.equals(user._id)) {
+    const { notification } = sendNotification({
+      message: `${user.name} replied to your comment`,
+      type: "reply",
+      actorId: user.id,
+      resourceId: reply._id,
+      recipientId: comment.author,
+    });
+    await db.notifications.insertOne(notification);
+  }
+
+  await db.posts.updateOne(
+    { _id: new ObjectId(post._id) },
+    {
+      $inc: {
+        commentCount: 1,
+      },
+    },
+  );
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "reply Created successfully",
+    });
+  });
+}
+
+async function getReplies({req, res, db}) {
+  const { comment } = req;
+  const replies = await db.comments.find({parentCommentId: new ObjectId(comment._id)}).toArray();
+  let frontReplies = []
+  for (const reply of replies) {
+    const {_id, ...rest} = reply;
+    const frontRep = {id: _id, ...rest};
+    frontReplies.push(frontRep);
+  }
+  return status200(res, () => {
+    return JSON.stringify({ success: true, data: frontReplies });
+  });
+}
+async function editReply({req, res, db}) {
+  const { params } = req;
+  const { replyId } = params;
+  const reply = await db.comments.findOne({_id: new ObjectId(replyId)});
+  if (!reply) {
+    throw new AppError(404, "Resource not found...in reply");
+  }
+  const data = await getRequestData(req, res);
+  const { text } = JSON.parse(data);
+  reply.text = text.trim();
+  await db.comments.updateOne({_id: new ObjectId(reply._id)}, {
+    $set: {
+        text: reply.text
+    }
+  })
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "reply edited successfully",
+    });
+  });
+}
+
+async function getSingleReply({req, res, db}) {
+  const { params } = req;
+  const {replyId} = params
+  const reply = await db.comments.findOne({_id: new ObjectId(replyId)});
+  if (!reply) {
+    throw new AppError(404, "Resource not found");
+  }
+  return status200(res, () => {
+    return JSON.stringify({ success: true, reply });
+  });
+}
+
+async function deleteReply({req, res, db}) {
+  const { params, user, post} = req;
+  const { replyId } = params;
+  const reply = db.comments.findOne({_id: new ObjectId(replyId)});
+
+  if(!user._id.equals(reply.author) && !user._id.equals(post.author)) {
+    throw new AppError(403, 'Forbiden, this user cannot perform this action');
+  }
+  await db.comments.deleteOne({_id: reply._id});
+  await db.posts.updateOne({_id: post._id}, {
+    $inc: {
+        commentCount: -1
+    }
+  })
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "Reply deleted successfully",
+    });
+  });
+}
+async function likeReply({req, res, db}) {
+    console.log('here')
+  const { user, params } = req;
+  const { replyId } = params;
+  const reply = await db.comments.findOne({_id: new ObjectId(replyId)});
+
+  if (!reply) {
+    throw new AppError(404, "Resource not found...like");
+  }
+  const result = handleLike(reply, user._id);
+  if (result === "like" && !reply.author.equals(user.id)) {
+    const notification = sendNotification({
+      message: `${user.name} Just liked your comment`,
+      type: "like",
+      actorId: user._id,
+      resourceId: reply._id,
+      recipientId: reply.author,
+    });
+    await db.notifications.insertOne(notification);
+  }
+  await db.comments.updateOne({_id: reply._id}, {
+    $set: {
+        hasLiked: reply.hasLiked,
+        likesCount: reply.hasLiked.length
+    }
+  });
+  return status200(res, () => {
+    return JSON.stringify({ success: true, likesCount: reply.likesCount });
+  });
+}
+
+module.exports = {
+  createPost,
+  getPosts,
+  editPost,
+  getSinglePost,
+  deletePost,
+  likePost,
+  createComment,
+  getComments,
+  getSingleComment,
+  deleteComment,
+  editComment,
+  likeComment,
+  createReply,
+  getReplies,
+  editReply,
+  getSingleReply,
+  deleteReply,
+  likeReply,
+};

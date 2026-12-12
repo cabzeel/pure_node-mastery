@@ -5,9 +5,8 @@ async function NotificationModel(db) {
             validator: {
                 $jsonSchema: {
                     bsonType: 'object',
-                    required: ['id', 'message', 'type', 'actorId', 'resourceId', 'recipientId', 'createdAt', 'read'],
+                    required: ['message', 'type', 'actorId', 'resourceId', 'recipientId', 'createdAt', 'read'],
                     properties: {
-                        id: {bsonType: 'string'},
                         message: {bsonType: 'string'},
                         type: {bsonType: 'string'},
                         actorId: {bsonType: 'string'},

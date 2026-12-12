@@ -4,8 +4,7 @@ import { likeControl } from './likes.js';
 import { ROUTES, USER_ID } from './config.js';
 import { ago, h, iconBtn, toast } from './dom.js';
 import {
-  authorOf,
-  authorPic,
+  authorHint,
   avatarNode,
   avatarOf,
   imageSrc,
@@ -13,16 +12,28 @@ import {
   owner,
   tagsOf,
 } from './helpers.js';
+import { personAvatar } from './people.js';
 import { state } from './state.js';
 
 // One Instagram-style post: header (who + when + owner actions), square picture, actions, likes, caption, tags.
 // Used by the Feed and by the live preview in the post form (o.img / o.preview).
 export const postCard = (p, o = {}) => {
   const src = o.img !== undefined ? o.img : imageSrc(p) && makeImg(imageSrc(p));
-  const name = String(authorOf(p) || 'Someone');
-  const mine =
-    o.preview || (owner(p) !== undefined && String(owner(p)) === USER_ID);
-  const pic = authorPic(p) || (mine && state.me ? avatarOf(state.me) : '');
+  // The server sends the author as an id. The name and picture are fetched once per person (people.js) and fill in a moment later.
+  // The live preview has no real author: it shows the payload's own name and the logged-in user's picture.
+  const aid = o.preview ? undefined : owner(p);
+  const hint = authorHint(p);
+  const mine = o.preview || (aid !== undefined && String(aid) === USER_ID);
+  const nameEl =
+    aid !== undefined
+      ? h('a', { class: 'who-link', href: `#/profile/${aid}` }, hint.name || '…')
+      : h('strong', {}, hint.name || 'Someone');
+  const avatar =
+    aid !== undefined
+      ? personAvatar(aid, hint, (who) => {
+          nameEl.textContent = who.name || '…';
+        })
+      : avatarNode(hint.name || 'Someone', hint.avatar || (mine && state.me ? avatarOf(state.me) : ''));
   let comments =
     p.commentCount ?? (Number.isFinite(p.comments) ? p.comments : undefined);
   const canComment = p.allowComments !== false && p.allowComments !== 'false';
@@ -60,11 +71,11 @@ export const postCard = (p, o = {}) => {
     h(
       'header',
       { class: 'post-head' },
-      avatarNode(name, pic),
+      avatar,
       h(
         'div',
         { class: 'post-who' },
-        owner(p) !== undefined ? h('a', { class: 'who-link', href: `#/profile/${owner(p)}` }, name) : h('strong', {}, name),
+        nameEl,
         p.createdAt && h('small', { class: 'muted' }, ago(p.createdAt)),
       ),
       (o.onEdit || o.onDel) &&

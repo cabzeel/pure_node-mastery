@@ -12,7 +12,6 @@ async function PostModel(db) {
             "category",
             "allowComments",
             "tags",
-            "id",
             "author",
             "imagePath",
             "likesCount",
@@ -21,9 +20,6 @@ async function PostModel(db) {
             "createdAt",
           ],
           properties: {
-            id: {
-              bsonType: "string",
-            },
             title: {
               bsonType: "string",
             },

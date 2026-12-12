@@ -5,9 +5,8 @@ async function UserModel(db) {
       validator: {
         $jsonSchema: {
           bsonType: "object",
-          required: ["id","name", "email", "password", "salt", "picMetaData"],
+          required: ["name", "email", "password", "salt", "picMetaData"],
           properties: {
-            id: {bsonType: 'string'},
             name: {
               bsonType: "string",
             },

@@ -6,16 +6,18 @@ async function SessionModel(db) {
             validator: {
                 $jsonSchema: {
                     bsonType: 'object',
-                    required: ['token', 'email', 'lastActivityAt', 'expiresAt', 'absolutelyExpiresAt', 'createdAt'],
+                    required: ['token', 'email', 'lastActivity', 'expiresAt', 'absoluteExpiresAt', 'createdAt'],
                     properties: {
                         token: {
                             bsonType: 'string'
-                        }, email: {
+                        }, 
+                        email: {
                             bsonType: 'string'  
-                        }, lastActivityAt: {
+                        }, 
+                        lastActivity: {
                             bsonType: 'number',
                         },
-                        absolutelyExpiresAt: {
+                        absoluteExpiresAt: {
                             bsonType: 'number'
                         }, 
                         expiresAt: {bsonType: 'number'},
