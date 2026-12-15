@@ -6,12 +6,12 @@ import './styles.css';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(error => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(error => {
       console.error('ZFA service worker registration failed:', error);
     });
   });
 }
 
 createRoot(document.getElementById('root')).render(
-  <React.StrictMode><BrowserRouter basename="/app"><App /></BrowserRouter></React.StrictMode>
+  <React.StrictMode><BrowserRouter basename="/"><App /></BrowserRouter></React.StrictMode>
 );

@@ -1,17 +1,17 @@
 const CACHE_PREFIX = 'zfa-shell-';
 const CACHE_VERSION = 'v1';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
-const APP_ROOT = '/app/';
-const OFFLINE_URL = '/app/offline.html';
+const APP_ROOT = '/';
+const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
-  '/app/feed',
-  '/app/index.html',
+  '/feed',
+  '/index.html',
   OFFLINE_URL,
-  '/app/manifest.webmanifest',
-  '/app/icons/icon-192.png',
-  '/app/icons/icon-512.png',
-  '/app/icons/icon-maskable-512.png',
-  '/app/zfa-mark.png'
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/zfa-mark.png'
 ];
 
 self.addEventListener('install', event => {
@@ -19,12 +19,12 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(PRECACHE_URLS);
     // Precache the current Vite entry chunks so the installed shell can boot offline.
-    const indexResponse = await cache.match('/app/index.html');
+    const indexResponse = await cache.match('/index.html');
     if (indexResponse) {
       const html = await indexResponse.text();
       const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
         .map(match => new URL(match[1], self.location.origin).pathname)
-        .filter(path => path.startsWith('/app/assets/'));
+        .filter(path => path.startsWith('/assets/'));
       if (assets.length) await cache.addAll([...new Set(assets)]);
     }
     await self.skipWaiting();
@@ -58,13 +58,13 @@ self.addEventListener('fetch', event => {
         if (response.ok) cache.put(request, response.clone());
         return response;
       } catch {
-        return (await cache.match(request)) || (await cache.match('/app/index.html')) || (await cache.match(OFFLINE_URL));
+        return (await cache.match(request)) || (await cache.match('/ndex.html')) || (await cache.match(OFFLINE_URL));
       }
     })());
     return;
   }
 
-  if (url.pathname.startsWith('/app/assets/') || /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+  if (url.pathname.startsWith('/assets/') || /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
