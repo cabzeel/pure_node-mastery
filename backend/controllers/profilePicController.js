@@ -21,7 +21,7 @@ async function updateProfilePic({ req, res, db }) {
   await users.updateOne({ _id: user._id }, { $set: { picMetaData } });
   user.picMetaData = picMetaData;
 
-  if (previousPublicId) {
+  if (previousPublicId && previousPublicId !== DEFAULT_PROFILE_IMAGE_PUBLIC_ID) {
     await Delete(previousPublicId).catch((error) => {
       console.error("Unable to delete replaced Cloudinary profile image:", error);
     });
