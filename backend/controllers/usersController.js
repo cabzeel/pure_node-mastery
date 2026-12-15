@@ -16,7 +16,7 @@ function getUser({req, res, next, db}) {
   return status200(res, () => {
     return JSON.stringify({
       success: true,
-      user: { name: user.name, email: user.email, id: user._id, imageUrl: user.picMetaData.filepath }
+      user: { name: user.name, email: user.email, id: user._id, imageUrl: user.picMetaData?.filepath || process.env.DEFAULT_PROFILE_IMAGE_URL || "" }
     });
   });
 }
