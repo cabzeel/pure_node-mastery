@@ -7,7 +7,9 @@
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "cloudinary:assets": "node scripts/upload-static-assets.js",
+    "cloudinary:migrate": "node scripts/migrate-legacy-images.js"
   },
   "dependencies": {
     "cloudinary": "^2.12.0",
