@@ -62,6 +62,7 @@ async function signUp({req, res, db}) {
         name: user.name,
         email: user.email,
         token: session.token,
+        imageUrl: picMetaData.filepath,
         bio: '',
         heightCm: 0,
         weightKg: 0,
@@ -114,6 +115,7 @@ async function logIn({req, res, db}) {
           name: user.name,
           email: user.email,
           token: session.token,
+          imageUrl: user.picMetaData?.filepath || process.env.DEFAULT_PROFILE_IMAGE_URL || "",
         },
       });
   });
