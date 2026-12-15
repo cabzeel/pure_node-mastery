@@ -43,8 +43,12 @@ async function processImg(req, res) {
   try {
     const parser = new multipartStreamParser(req, res);
     const data = await parser.startParsing();
-    const filePath = await optimizeImg(data.filepath);
-    data.filepath = filePath;
+    const uploadedImage = await optimizeImg(data.filepath, "profilePic");
+    data.filepath = uploadedImage.filepath;
+    data.publicId = uploadedImage.publicId;
+    data.width = uploadedImage.width;
+    data.height = uploadedImage.height;
+    data.format = uploadedImage.format;
     return data;
   } catch (error) {
     console.error(error.message);
