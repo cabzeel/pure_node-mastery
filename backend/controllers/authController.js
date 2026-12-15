@@ -32,7 +32,8 @@ async function signUp({req, res, db}) {
   const hashedPassword = await passwordHash(password, salt);
   //prepare path for future profile pic upload
   const picMetaData = {
-    filepath: 'uploads/default.webp',
+    filepath: process.env.DEFAULT_PROFILE_IMAGE_URL || "",
+    publicId: process.env.DEFAULT_PROFILE_IMAGE_PUBLIC_ID || "",
     id: "",
     size: 0,
   };
