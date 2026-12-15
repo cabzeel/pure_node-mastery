@@ -61,7 +61,10 @@ class multipartStreamParser {
             });
 
             this.req.on('end', () => {
-                if (!this.settled) this.rejectPromise(new Error('Incomplete multipart payload'));
+                // A file stream may still be flushing its final bytes after the request ends.
+                if (!this.settled && this.currentState !== 'WRITING_BODY') {
+                    this.rejectPromise(new Error('Incomplete multipart payload'));
+                }
             });
             this.req.on('error', (err) => this.rejectPromise(err));
         });
@@ -97,6 +100,7 @@ class multipartStreamParser {
                     this.fileID = `ZFA-${crypto.randomUUID()}${ext}`;
                     this.activeFilePath = path.join(TEMP_UPLOAD_DIR, this.fileID);
                     this.activeFileStream = fs.createWriteStream(this.activeFilePath);
+                    this.activeFileStream.on('error', (error) => this.rejectPromise(error));
                 } else {
                     this.isFile = false;
                     this.activeFileStream = null;
