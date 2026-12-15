@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
-  base: '/app/',
+  base: '/',
   server: {
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
@@ -14,7 +14,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: path.resolve(__dirname, '../backend/public/app'),
+    outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
     rollupOptions: { output: { manualChunks: { vendor: ['react', 'react-dom', 'react-router-dom'], motion: ['framer-motion'], icons: ['lucide-react'] } } }
