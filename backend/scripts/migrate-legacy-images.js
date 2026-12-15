@@ -10,14 +10,15 @@ const APPLY = process.argv.includes('--apply');
 
 function localFileFromStoredPath(storedPath) {
   if (!storedPath || /^(https?:|data:|blob:)/i.test(storedPath)) return null;
-  const normalized = String(storedPath).replace(/^\\/+/, '');
+  let normalized = String(storedPath);
+  while (normalized.startsWith('/')) normalized = normalized.slice(1);
   const fullPath = path.resolve(PUBLIC_DIR, normalized);
   if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) return null;
   return fs.existsSync(fullPath) ? fullPath : null;
 }
 
 async function migrateCollection(collection, field, idField, folder) {
-  const cursor = collection.find({ [field]: { $type: 'string', $not: /^https?:\\/\\//i } });
+  const cursor = collection.find({ [field]: { $type: 'string', $not: /^https?:/i } });
   let migrated = 0;
   let skipped = 0;
   for await (const record of cursor) {
