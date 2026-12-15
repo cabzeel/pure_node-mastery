@@ -1,6 +1,6 @@
 const { passwordHash, timingsafeEqual } = require("../utils/auth");
 const { writeToDB, deleteTokens, createToken, createSession } = require("../utils/db");
-const { getRequestData } = require("../utils/parser");
+const { getRequestData, validateUserProfileFields } = require("../utils/parser");
 const { status200 } = require("../utils/responses");
 const crypto = require("crypto");
 const {
@@ -21,12 +21,14 @@ function getUser({req, res, next, db}) {
   });
 }
 
-function getUserFromQuery({req, res, db}) {
+async function getUserFromQuery({req, res, db}) {
   const {query, user} = req;
   const {q} = query;
   if(!user) {
     throw new AppError(403, 'Forbidden')
   }
+  const usersArr = await db.users.find({}).toArray();
+  console.log(usersArr)
   let users = [];
   for(const [_, user] of Object.entries(USERS_DB)) {
     if(user.name.toLowerCase().startsWith(q.toLowerCase())) {
@@ -58,15 +60,19 @@ async function updateUserInfo({req, res, next, db}) {
   if (!data) {
     throw new AppError(400, "Missing required arguments");
   }
-  const { name, email } = JSON.parse(data);
-  const existingUser = users.findOne({email : email.trim().toLowerCase()});
-
+  const parsedData = JSON.parse(data);
+  console.log(parsedData)
+  const dataResult = await validateUserProfileFields(parsedData)
+  const existingUser =  await users.findOne({email : dataResult.email.trim().toLowerCase()});
   if (existingUser && existingUser.email !== session.email) {
     throw new AppError(409, "Email already taken");
   }
-  const updates = { name: name, email: email.trim().toLowerCase() };
-  Object.assign(user, updates);
-  await users.updateOne(user)
+
+  await users.updateOne({_id: user._id}, {
+    $set: {
+      ...dataResult
+    }
+  })
     
   await sessions.deleteMany({email: session.email})
   const result = createSession(user.email);
@@ -75,7 +81,7 @@ async function updateUserInfo({req, res, next, db}) {
     return JSON.stringify({
       success: true,
       message: "user updated successfully",
-      user: { id: user._id, name: user.name, email: user.email, token },
+      user: { id: user._id, name: user.name, email: user.email, token: session.token },
     });
   });
 }
@@ -161,4 +167,34 @@ async function updatePassword({req, res, db}) {
   });
 }
 
-module.exports = { updateUserInfo, getUser, deleteUser, updatePassword, getUserFromQuery };
+async function getUserPosts({req, res, db}) {
+  const {user} = req;
+  const { posts } = db;
+  const userPosts = await posts.find({author: user._id}).toArray();
+  let frontPosts = []
+  for(const post of userPosts) {
+    const {_id, ...rest} = post;
+    const publicPost = {id: _id, ...rest};
+    frontPosts.push(publicPost);
+  }
+  return status200(res, () => {
+    return JSON.stringify({success: true, posts: frontPosts})
+  })
+}
+
+async function getUserWorkouts({req, res, db}) {
+  const {user} = req;
+  const {workouts} = db;
+  const userWorkouts = await workouts.find({author: user._id}).toArray();
+  let workoutArr = [];
+  for(const workout of userWorkouts) {
+    const {_id, ...rest} = workout;
+    const frontWorkout = {id:_id, ...rest};
+    workoutArr.push(frontWorkout)
+  }
+  return status200(res, () => {
+    return JSON.stringify({success: true, workouts: workoutArr})
+  })
+}
+
+module.exports = { updateUserInfo, getUser, deleteUser, updatePassword, getUserFromQuery, getUserPosts, getUserWorkouts };

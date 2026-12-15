@@ -19,7 +19,9 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
-  '.webp': 'image/webp'
+  '.webp': 'image/webp',   
+  '.webmanifest': 'application/manifest+json'
+
 }
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -67,5 +69,5 @@ module.exports = {
     POSTS_DB_FILE, WORKOUTS_DB_FILE,
     CATEGORY_LIST,
     IDLE_TIMEOUT,
-    MAX_SESSION_LIFESPAN
+    MAX_SESSION_LIFESPAN,
 }

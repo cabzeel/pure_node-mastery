@@ -100,12 +100,12 @@ class Router {
                 if(!handler) return;
 
                 let nextCalled = false;
-                function nextHandler() {
+                async function nextHandler() {
                     if(nextCalled) {
                         throw new Error('next() called multiple times');
                     }
                     nextCalled = true;
-                    next()
+                    await next()
                 }
                  await handler({req, res, next:nextHandler, db});
             } catch (error) {
@@ -127,7 +127,7 @@ class Router {
         }
         req.params = this.extractParams(route.path, pathname);
         req.query = this.extractQuery(req.url);
-        this.runHandlers({handlers:route.handlers, req, res, db});
+        return this.runHandlers({handlers:route.handlers, req, res, db});
         
     }
 }

@@ -5,7 +5,7 @@ async function UserModel(db) {
       validator: {
         $jsonSchema: {
           bsonType: "object",
-          required: ["name", "email", "password", "salt", "picMetaData"],
+          required: ["name", "email", "password", "salt", "picMetaData", "bio", "heightCm", "weightKg", "goal", "fitnessLevel"],
           properties: {
             name: {
               bsonType: "string",
@@ -22,6 +22,11 @@ async function UserModel(db) {
             picMetaData: {
               bsonType: "object",
             },
+            bio: {bsonType: 'string'},
+            heigtCm: {bsonType: 'number'},
+            weightKg: {bsonType: 'number'},
+            goal: {bsonType: 'string'},
+            fitnessLevel: {bsonType: 'string'}
           },
         },
       },

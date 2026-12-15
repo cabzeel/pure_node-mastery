@@ -2,14 +2,7 @@ const { passwordHash, timingsafeEqual } = require("../utils/auth");
 const { getRequestData } = require("../utils/parser");
 const { status200 } = require("../utils/responses");
 const crypto = require("crypto");
-const {
-  USERS_DB,
-  USERS_DB_FILE,
-  SESSIONS_DB,
-  SESSIONS_DB_FILE,
-} = require("../utils/state");
-const { writeToDB, deleteTokens, createToken, createSession } = require("../utils/db");
-const path = require("path");
+const { createSession } = require("../utils/db");
 const AppError = require("../middleware/AppError");
 
 async function signUp({req, res, db}) {
@@ -49,6 +42,11 @@ async function signUp({req, res, db}) {
     password: hashedPassword,
     salt,
     picMetaData,
+    bio: '',
+    heightCm: 0,
+    weightKg: 0,
+    goal: '',
+    fitnessLevel: ''
   };
   users.insertOne(user);
   //write to file
@@ -62,7 +60,12 @@ async function signUp({req, res, db}) {
         id: user._id,
         name: user.name,
         email: user.email,
-        token: session.token
+        token: session.token,
+        bio: '',
+        heightCm: 0,
+        weightKg: 0,
+        goal: '',
+        level: ''
       },
     });
   });

@@ -218,6 +218,35 @@ function sendNotification({ message, type, actorId, resourceId, recipientId }) {
   return notification;
 }
 
+async function validateUserProfileFields(data) {
+  let {name, email, bio, heightCm, weightKg, goal, fitnessLevel} = data;
+  heightCm = Number(heightCm);
+  weightKg = Number(weightKg);
+  if(typeof name !== 'string' || typeof email !== 'string' || typeof bio !== 'string' || typeof goal !== 'string' || typeof fitnessLevel !== 'string') {
+    throw new AppError(400, 'Unexpected data type');
+  }
+  console.log(name.trim().length)
+  console.log(email.trim().length)
+  console.log(bio.trim().length)
+  console.log(goal.trim().length)
+  console.log(fitnessLevel.trim().length)
+
+  if(name.trim().length === 0 || email.trim().length === 0 || goal.trim().length === 0 || fitnessLevel.trim().length === 0) {
+    throw new AppError(400, 'Empty data fields')
+  }
+  if(!Number.isInteger(heightCm) || heightCm < 0 || !Number.isInteger(weightKg) || weightKg < 0) {
+    throw new AppError(400, 'Input must be a positive integer')
+  }
+  return {
+    name: name.trim(),
+    email: email.trim().toLowerCase(),
+    bio: bio.trim(),
+    heightCm, weightKg,
+    goal: goal.trim(),
+    fitnessLevel: fitnessLevel.trim()
+  }
+}
+
 module.exports = {
   getRequestData,
   processImg,
@@ -226,4 +255,5 @@ module.exports = {
   sanitizeWorkoutLogs,
   pagination,
   sendNotification,
+  validateUserProfileFields
 };

@@ -5,6 +5,9 @@ test.js
 .vercel
 backend/state.js
 backend/public/uploads
-/backend/node_modules
 backend/test
 backend/.env
+backend/node_modules
+frontend/node_modules
+frontend/.env
+node_modules
