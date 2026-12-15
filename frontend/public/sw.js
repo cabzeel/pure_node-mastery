@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'zfa-shell-';
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_ROOT = '/';
 const OFFLINE_URL = '/offline.html';
@@ -58,7 +58,7 @@ self.addEventListener('fetch', event => {
         if (response.ok) cache.put(request, response.clone());
         return response;
       } catch {
-        return (await cache.match(request)) || (await cache.match('/ndex.html')) || (await cache.match(OFFLINE_URL));
+        return (await cache.match(request)) || (await cache.match('/index.html')) || (await cache.match(OFFLINE_URL));
       }
     })());
     return;
