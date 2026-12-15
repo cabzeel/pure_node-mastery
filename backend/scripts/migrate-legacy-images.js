@@ -23,7 +23,9 @@ async function migrateCollection(collection, field, idField, folder) {
   let skipped = 0;
   for await (const record of cursor) {
     const oldPath = field.includes('.') ? field.split('.').reduce((value, key) => value?.[key], record) : record[field];
-    if (String(oldPath || '').replace(/^\\/+/, '') === 'uploads/default.webp' && process.env.DEFAULT_PROFILE_IMAGE_URL) {
+    let normalizedOldPath = String(oldPath || '');
+    while (normalizedOldPath.startsWith('/')) normalizedOldPath = normalizedOldPath.slice(1);
+    if (normalizedOldPath === 'uploads/default.webp' && process.env.DEFAULT_PROFILE_IMAGE_URL) {
       if (APPLY) {
         await collection.updateOne({ _id: record._id }, { $set: { [field]: process.env.DEFAULT_PROFILE_IMAGE_URL, [idField]: process.env.DEFAULT_PROFILE_IMAGE_PUBLIC_ID || '' } });
       }
