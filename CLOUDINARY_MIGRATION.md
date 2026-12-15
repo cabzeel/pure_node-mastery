@@ -24,7 +24,7 @@ Temporary files are **not** uploaded to Cloudinary. Only the optimized image buf
 | `backend/middleware/optimizeImg.js` | Replaces permanent local writes with Sharp-to-buffer processing followed by a Cloudinary upload. Returns URL, public ID, dimensions, format, and byte size. Removes the temp file in all outcomes. |
 | `backend/utils/cloudinary.js` | Adds buffer-based `Upload()` using Cloudinary upload streams and `Delete()` for removing assets by public ID. Separates profile, post, and challenge folders. |
 | `backend/utils/parser.js` | Makes profile-image processing pass the Cloudinary URL and metadata through to the controller. |
-| `backend/utils/postHandlers.js` | Existing edit flow now receives the Cloudinary image object from `optimizeImg`; the return shape is still `{ result, imagePath }`. |
+| `backend/utils/postHandlers.js` | No code change was needed; its existing edit helper already returns the image-processing result to the controller. |
 | `backend/controllers/postsController.js` | Stores post image URL in `imagePath` and Cloudinary ID in `imagePublicId`. Replacing an image updates MongoDB before deleting the old Cloudinary asset. Deleting a post also attempts to delete its Cloudinary image. |
 | `backend/controllers/profilePicController.js` | Stores profile image URL and `publicId` in `picMetaData`. Replacing/removing a photo updates MongoDB first, then deletes the previous Cloudinary image. Removing a photo resets to configured default image values. |
 | `backend/controllers/authController.js` | New accounts use configured default Cloudinary avatar values. Signup and login responses now include `imageUrl`. |
