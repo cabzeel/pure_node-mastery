@@ -38,7 +38,7 @@ async function createPost({ req, res, next, db }) {
 
   const result = await cleanAndValidateFields(fields);
   const { title, body, category, allowComments, tags } = result;
-  const imagePath = await optimizeImg(filepath, "postPic");
+  const uploadedImage = await optimizeImg(filepath, "postPic");
   const author = user._id;
   const post = {
     title,
@@ -47,7 +47,8 @@ async function createPost({ req, res, next, db }) {
     allowComments,
     tags,
     author: author,
-    imagePath,
+    imagePath: uploadedImage.filepath,
+    imagePublicId: uploadedImage.publicId,
     likesCount: 0,
     commentCount: 0,
     hasLiked: [],
@@ -133,13 +134,11 @@ async function editPost({ req, res, next, db }) {
   const { posts } = db;
   const { result, imagePath } = await processMultipartData(req, res);
   Object.assign(post, result);
-  if (imagePath !== "") {
-    const oldImgPath = path.join(PUBLIC_DIR, post.imagePath);
-    if (existsSync(oldImgPath)) {
-      unlinkSync(oldImgPath);
-    }
-  }
-  //write changes to database...
+  const oldImagePublicId = post.imagePublicId;
+  const hasNewImage = Boolean(imagePath);
+  const nextImagePath = hasNewImage ? imagePath.filepath : post.imagePath;
+  const nextImagePublicId = hasNewImage ? imagePath.publicId : post.imagePublicId;
+
   await posts.updateOne(
     { _id: post._id },
     {
@@ -149,10 +148,18 @@ async function editPost({ req, res, next, db }) {
         category: post.category,
         tags: post.tags,
         allowComments: post.allowComments,
-        imagePath: imagePath !== "" ? imagePath : post.imagePath,
+        imagePath: nextImagePath,
+        ...(hasNewImage ? { imagePublicId: nextImagePublicId } : {}),
       },
     },
   );
+  post.imagePath = nextImagePath;
+  post.imagePublicId = nextImagePublicId;
+  if (hasNewImage && oldImagePublicId) {
+    await require("../utils/cloudinary").Delete(oldImagePublicId).catch((error) => {
+      console.error("Unable to delete replaced Cloudinary post image:", error);
+    });
+  }
 
   return status200(res, () =>
     JSON.stringify({
@@ -183,6 +190,11 @@ async function deletePost({ req, res, db }) {
   await comments.deleteMany({postId: post._id})
   await notifications.deleteMany({resourceId: post._id});
   await posts.deleteOne({ _id: post._id });
+  if (post.imagePublicId) {
+    await require("../utils/cloudinary").Delete(post.imagePublicId).catch((error) => {
+      console.error("Unable to delete Cloudinary post image:", error);
+    });
+  }
   
   return status200(res, () => {
     return JSON.stringify({
