@@ -1,65 +1,51 @@
 const sharp = require('sharp');
 const path = require('path');
-const fs = require('fs');
-const { PUBLIC_DIR } = require('../utils/state');
+const fs = require('fs/promises');
+const { Upload } = require('../utils/cloudinary');
 
-const imageExtensions = [
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".gif",
-  ".webp",
-  ".heic",
-  ".avif"
-];
+const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.avif'];
 
+async function optimizeImg(img, picType = 'profilePic') {
+  if (!img) throw new Error('No image file was received');
 
-async function optimizeImg(img, picType) {
-    try {
-        const ext = path.extname(img);
-        const isImgFormat = imageExtensions.includes(ext);
-        if(!isImgFormat) {
-            throw new Error(`${ext} is not a valid image type`);
-        }
-
-        const imgBuffer = fs.readFileSync(img);
-        const imgBufferStart = imgBuffer.subarray(0, 4).toString('hex');
-        const validHexSignature = ['ffd8ff','89504e47','47494638','52494646', '66747970'];
-        const isValidSignature = validHexSignature.some(sig => imgBufferStart.startsWith(sig));
-
-        if(!isValidSignature) {
-            fs.unlinkSync(img);
-            throw new Error('malicious file detected, deleting file...');
-       }
-       
-       const Image = sharp(img);
-       if(picType === 'profilePic' || !picType) {
-        const filePath = `/uploads/profPic/ZFA-profile-${Date.now()}.webp`
-        const writePath = path.join(PUBLIC_DIR, filePath);
-        await Image
-            .resize(400, 400, {fit: 'cover', position: 'attention'})
-            .webp({quality: 85})
-            .toFile(writePath);
-            fs.unlinkSync(img);
-            return filePath;
-       }
-
-       else if(picType === 'postPic') {
-        const filePath = `/uploads/posts/ZFA-posts-${Date.now()}.webp`;
-        let writePath = path.join(PUBLIC_DIR, filePath)
-        await Image.webp({quality: 85}).toFile(writePath);
-        fs.unlinkSync(img)
-        return filePath;
-       }
-
-       else {
-        throw new Error('unrecognized pic type...');
-       }
-
-    } catch (error) {
-        console.error(error)
-        return;
+  try {
+    const ext = path.extname(img).toLowerCase();
+    if (!imageExtensions.includes(ext)) {
+      throw new Error(`${ext || 'Unknown format'} is not a supported image type`);
     }
+
+    const source = await fs.readFile(img);
+    const signature = source.subarray(0, 12);
+    const valid =
+      signature.subarray(0, 3).toString('hex').startsWith('ffd8ff') ||
+      signature.subarray(0, 4).toString('hex') === '89504e47' ||
+      signature.subarray(0, 4).toString('ascii') === 'GIF8' ||
+      signature.subarray(0, 4).toString('ascii') === 'RIFF' ||
+      signature.subarray(4, 8).toString('ascii') === 'ftyp';
+
+    if (!valid) throw new Error('Invalid image signature');
+
+    let image = sharp(source, { failOn: 'error' }).rotate();
+    if (picType === 'profilePic') {
+      image = image.resize(400, 400, { fit: 'cover', position: 'attention' });
+    } else if (picType !== 'postPic') {
+      throw new Error('Unrecognized image type');
+    }
+
+    const optimizedBuffer = await image.webp({ quality: 85 }).toBuffer();
+    const uploaded = await Upload(optimizedBuffer, picType);
+
+    return {
+      filepath: uploaded.secure_url,
+      publicId: uploaded.public_id,
+      width: uploaded.width,
+      height: uploaded.height,
+      format: uploaded.format,
+      bytes: uploaded.bytes,
+    };
+  } finally {
+    await fs.unlink(img).catch(() => {});
+  }
 }
 
 module.exports = optimizeImg;
