@@ -7,7 +7,8 @@ import { assetUrl } from '../api.js';
 const initials = (name = 'Athlete') => name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
 export function Logo({ compact = false }) {
-  return <Link className={`brand ${compact ? 'brand-compact' : ''}`} to="/feed" aria-label="ZFA home"><img src="/app/zfa-mark.png" alt=""/><span><b>ZFA</b>{!compact && <small>TRAIN WITH INTENT</small>}</span></Link>;
+  const logoSrc = import.meta.env.VITE_ZFA_LOGO_URL || '/zfa-mark.png';
+  return <Link className={`brand ${compact ? 'brand-compact' : ''}`} to="/feed" aria-label="ZFA home"><img src={logoSrc} alt=""/><span><b>ZFA</b>{!compact && <small>TRAIN WITH INTENT</small>}</span></Link>;
 }
 
 export function Avatar({ name = 'Athlete', src, size = 'md' }) {
