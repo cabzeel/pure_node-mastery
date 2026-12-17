@@ -18,13 +18,50 @@ async function getApp() {
   return appPromise;
 }
 
-const allowedOrigins = (process.env.FRONTEND_URLS || process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/$/, ''))
+function normalizeOrigin(value) {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+// Support either variable or both. FRONTEND_URLS no longer masks FRONTEND_URL.
+const allowedOrigins = [
+  ...(process.env.FRONTEND_URL || '').split(','),
+  ...(process.env.FRONTEND_URLS || '').split(',')
+]
+  .map((value) => normalizeOrigin(value.trim()))
   .filter(Boolean);
 
 module.exports = async function handler(req, res) {
-  const origin = req.headers.origin;
+  const requestOrigin = req.headers.origin;
+  const normalizedOrigin = requestOrigin ? normalizeOrigin(requestOrigin) : null;
+
+  if (normalizedOrigin && allowedOrigins.includes(normalizedOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', normalizedOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
+
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept');
+
+  // Preflight must be handled before database initialization or route dispatch.
+  if (req.method === 'OPTIONS') {
+    if (normalizedOrigin && !allowedOrigins.includes(normalizedOrigin)) {
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(JSON.stringify({ success: false, message: 'Origin not allowed' }));
+    }
+    res.statusCode = 204;
+    return res.end();
+  }
+
+  if (normalizedOrigin && !allowedOrigins.includes(normalizedOrigin)) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ success: false, message: 'Origin not allowed' }));
+  }
 
   const requestUrl = new URL(req.url, 'https://api.local');
   if (req.method === 'GET' && requestUrl.pathname === '/api/health') {
@@ -34,25 +71,6 @@ module.exports = async function handler(req, res) {
       success: true,
       message: 'ZFA API is active'
     }));
-  }
-
-  if (origin && allowedOrigins.length && !allowedOrigins.includes(origin)) {
-    res.statusCode = 403;
-    res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify({ success: false, message: 'Origin not allowed' }));
-  }
-
-  if (origin && allowedOrigins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-  }
-
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept');
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    return res.end();
   }
 
   try {
