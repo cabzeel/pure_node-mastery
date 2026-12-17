@@ -1,4 +1,3 @@
-const path = require("path");
 const AppError = require("../middleware/AppError");
 const multipartStreamParser = require("../middleware/multipart_processor");
 const optimizeImg = require("../middleware/optimizeImg");
@@ -6,11 +5,8 @@ const { byteSizeHandler } = require("./responses");
 const {
   MAX_BYTE_SIZE,
   CATEGORY_LIST,
-  PUBLIC_DIR,
-  MIME_TYPES,
 } = require("./state");
 const Notification = require("../middleware/Notification");
-const fsP = require("fs").promises;
 
 function getRequestData(req, res) {
   return new Promise((resolve, reject) => {
@@ -149,34 +145,6 @@ async function sanitizeWorkoutLogs(req, res) {
   return { title, date, exercises, duration, effort, notes };
 }
 
-//file serving function
-async function fileServingFunctionality(req, res) {
-  const { url } = req;
-  const filename = url === "/" ? "/signup.html" : url;
-  const filepath = path.join(PUBLIC_DIR, filename);
-  const ext = path.extname(filepath);
-  const contentType = MIME_TYPES[ext] || "application/octet";
-
-  try {
-    const data = await fsP.readFile(filepath);
-    res.writeHead(200, { "content-type": contentType });
-    return res.end(data);
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      const notFoundPage = await fsP.readFile(
-        path.join(PUBLIC_DIR, "404.html"),
-      );
-      res.writeHead(404, { "content-type": "text/html" });
-      return res.end(notFoundPage);
-    }
-
-    // Only log unexpected server errors (not normal 404s)
-    console.error(error);
-    res.writeHead(500, { "content-type": "text/plain" });
-    return res.end("500 Internal Server Error");
-  }
-}
-
 function pagination(db, reqLimit, reqOffset) {
   let limit, offset;
   const limitNum = Number(reqLimit);
@@ -255,7 +223,6 @@ module.exports = {
   getRequestData,
   processImg,
   cleanAndValidateFields,
-  fileServingFunctionality,
   sanitizeWorkoutLogs,
   pagination,
   sendNotification,
