@@ -9,11 +9,11 @@ async function NotificationModel(db) {
                     properties: {
                         message: {bsonType: 'string'},
                         type: {bsonType: 'string'},
-                        actorId: {bsonType: 'string'},
-                        recipientId: {bsonType: 'string'},
+                        actorId: {bsonType: 'objectId'},
+                        recipientId: {bsonType: 'objectid'},
                         createdAt: {bsonType: 'date'},
                         read: {bsonType: 'bool'},
-                        resourceId: {bsonType: 'string'}
+                        resourceId: {bsonType: 'objectId'}
                     }
                 }
             }

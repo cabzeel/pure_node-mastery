@@ -10,22 +10,12 @@ const {
 } = require("../utils/parser");
 const { status200 } = require("../utils/responses");
 const {
-  USERS_DB,
-  POSTS_DB,
-  POSTS_DB_FILE,
-  PUBLIC_DIR,
-  USERS_DB_FILE,
-} = require("../utils/state");
-const path = require("path");
-const crypto = require("crypto");
-const {
   verifyPostAuthor,
   processMultipartData,
   handleLike,
 } = require("../utils/postHandlers");
 const Notification = require("../middleware/Notification");
 const { ObjectId } = require("mongodb");
-const { createConnection } = require("net");
 
 async function createPost({ req, res, next, db }) {
   const { user } = req;
@@ -60,7 +50,7 @@ async function createPost({ req, res, next, db }) {
     type: "post_creation",
     actorId: user._id,
     resourceId: post._id,
-    recipientId: user.id,
+    recipientId: user._id,
   });
   await notifications.insertOne(notification);
   return status200(res, () => {
