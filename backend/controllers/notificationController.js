@@ -1,56 +1,116 @@
 const { status200 } = require("../utils/responses");
-const {getRequestData, pagination} = require('../utils/parser');
+const { getRequestData, pagination } = require("../utils/parser");
 const AppError = require("../middleware/AppError");
-const { USERS_DB_FILE, USERS_DB } = require("../utils/state");
-const {writeToDB} = require('../utils/db');
 const { ObjectId } = require("mongodb");
 
-async function getNotifications({req, res, db}) {
-    const {user, query} = req;
-    const {limit, offset} = query;
-    const notificationsArr = await db.notifications.find({}).toArray();
-    const {data, limit:pageLimit, offset: pageOffset, hasNextPage, total} = pagination(notificationsArr, limit, offset)
-    return status200(res, ()=> {
-        return JSON.stringify({success: true, data: {data, limit:pageLimit,offset: pageOffset, hasNextPage, total}})
-    })
+async function getNotifications({ req, res, db }) {
+  const { user, query } = req;
+  const { limit, offset } = query;
+
+  const notificationsArr = await db.notifications
+    .find({ recipientId: user._id })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const {
+    data,
+    limit: pageLimit,
+    offset: pageOffset,
+    hasNextPage,
+    total,
+  } = pagination(notificationsArr, limit, offset);
+
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      data: {
+        data,
+        limit: pageLimit,
+        offset: pageOffset,
+        hasNextPage,
+        total,
+      },
+    });
+  });
 }
 
-async function getUnreadCount({req, res, db}) {
-    const {user} = req;
-    const notifications = await db.notifications.find({read: false}).toArray();
+async function getUnreadCount({ req, res, db }) {
+  const { user } = req;
+  const count = await db.notifications.countDocuments({
+    recipientId: user._id,
+    read: false,
+  });
 
-    return status200(res, () => {
-        return JSON.stringify({success: true, count: notifications.length})
-    })
-}
-async function changeReadStatus({req, res, db}) {
-    const {user, params} = req;
-    const {id} =  params;
-    const data = await getRequestData(req, res);
-    const {read} = JSON.parse(data);
-    if(typeof read !== 'boolean') {
-        throw new AppError(404, 'Unexpected Datatype');
-    }
-    const notification = await db.notifications.findOne({_id: new ObjectId(id)});
-    if(!notification) {
-        throw new AppError(404, 'Resource not found')
-    }
-    await db.notifications.updateOne({_id: notification._id}, {
-        $set: {read: read}
-    })
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'read status updated'})
-    })
+  return status200(res, () => {
+    return JSON.stringify({ success: true, count });
+  });
 }
 
-async function deleteNotification({req, res, db}) {
-    const {user, params} = req;
-    const result = await db.notifications.deleteOne({_id: new ObjectId(params.id)});
-    if(result.deletedCount === 0) {
-        throw new AppError(404, 'Error locating resource')
-    }
-    return status200(res, () => {
-        return JSON.stringify({success: true, message: 'notification deleted successfully'});
-    })
+async function changeReadStatus({ req, res, db }) {
+  const { user, params } = req;
+  const { id } = params;
+
+  if (!ObjectId.isValid(id)) {
+    throw new AppError(400, "Invalid notification ID");
+  }
+
+  const data = await getRequestData(req, res);
+  const { read } = JSON.parse(data);
+
+  if (typeof read !== "boolean") {
+    throw new AppError(400, "Unexpected datatype");
+  }
+
+  const result = await db.notifications.updateOne(
+    {
+      _id: new ObjectId(id),
+      recipientId: user._id,
+    },
+    {
+      $set: { read },
+    },
+  );
+
+  if (result.matchedCount === 0) {
+    throw new AppError(404, "Notification not found");
+  }
+
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "Read status updated",
+    });
+  });
 }
-module.exports = {getNotifications, getUnreadCount, changeReadStatus, deleteNotification}
+
+async function deleteNotification({ req, res, db }) {
+  const { user, params } = req;
+  const { id } = params;
+
+  if (!ObjectId.isValid(id)) {
+    throw new AppError(400, "Invalid notification ID");
+  }
+
+  const result = await db.notifications.deleteOne({
+    _id: new ObjectId(id),
+    recipientId: user._id,
+  });
+
+  if (result.deletedCount === 0) {
+    throw new AppError(404, "Notification not found");
+  }
+
+  return status200(res, () => {
+    return JSON.stringify({
+      success: true,
+      message: "Notification deleted successfully",
+    });
+  });
+}
+
+module.exports = {
+  getNotifications,
+  getUnreadCount,
+  changeReadStatus,
+  deleteNotification,
+};
