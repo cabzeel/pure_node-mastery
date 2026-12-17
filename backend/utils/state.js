@@ -11,20 +11,6 @@ const SESSIONS_DB_FILE = path.join(__dirname, '..', 'db', 'sessions.json');
 const SESSION_LIFESPAN =  30 * 60 * 1000;
 const MAX_SESSION_LIFESPAN = 7 * 24 * 60 * 60 * 1000;
 const IDLE_TIMEOUT = 1 * 60 * 60 * 1000;
-const MIME_TYPES = {
-  '.js': 'application/javascript',
-  '.json': 'application/json',
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',   
-  '.webmanifest': 'application/manifest+json'
-
-}
-
-const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BYTE_SIZE = 1024 * 1024;
 const MASTER_ALLOWLIST = [
     // Documents & Presentations
@@ -61,8 +47,6 @@ module.exports = {
     USERS_DB_FILE,
     SESSIONS_DB_FILE,
     SESSION_LIFESPAN,
-    PUBLIC_DIR,
-    MIME_TYPES,
     MAX_BYTE_SIZE,
     MASTER_ALLOWLIST,
     POSTS_DB, WORKOUTS_DB,
