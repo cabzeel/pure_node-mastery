@@ -122,7 +122,11 @@ class Router {
 
         if(!route) {
             res.statusCode = 404;
-            res.end('Route not found');
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({
+                success: false,
+                message: 'Route not found'
+            }));
             return;
         }
         req.params = this.extractParams(route.path, pathname);
