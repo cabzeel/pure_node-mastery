@@ -8,31 +8,17 @@ async function startServer() {
   const database = await createApp(db)
 
   const server = createServer(async (req, res) => {
-    const { url } = req;
+    const { url, method } = req;
     const parsedURL = new URL(url, process.env.BASE);
     
-    if (req.method === "GET" && parsedURL.pathname === "/") {
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      return res.end(JSON.stringify({
-        success: true,
-        message: "ZFA API is active"
-      }));
+    if (parsedURL.pathname.startsWith("/api/")) {
+    return router.handle(req, res, database)
     }
 
-    if (parsedURL.pathname === "/api" || parsedURL.pathname.startsWith("/api/")) {
-      return router.handle(req, res, database);
-    }
-
-    res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-    return res.end(JSON.stringify({
-      success: false,
-      message: "Route not found"
-    }));
+    //file serving functionality
+    await fileServingFunctionality(req, res);
   });
 
-  // server.listen(process.env.PORT, () => {
-  //   console.log(`server is live on http://localhost:${process.env.PORT}`);
-  // });
   server.listen(process.env.PORT, () => {
   console.log(`Server is live at: http://localhost:${process.env.PORT}`);
 });
