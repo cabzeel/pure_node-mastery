@@ -120,3 +120,29 @@ body {
 }
 
 .install-app-link{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 14px;padding:10px 12px;border:1px solid #465333;border-radius:6px;background:#20291a;color:var(--lime);font-size:12px;font-weight:700;text-align:left}.install-app-link:hover{background:#29351f;border-color:#71894a}.install-help p{margin:0 0 14px;color:#aeb7a4;font-size:13px}.install-help ol{display:grid;gap:12px;padding-left:22px;color:#dce3d3;font-size:13px}.install-help li svg{vertical-align:middle;color:var(--lime)}.mobile-menu .install-app-link{margin:8px 0 2px}
+
+
+/* Timed PWA installation prompt */
+.pwa-install-prompt{position:fixed;right:24px;bottom:24px;z-index:80;width:min(390px,calc(100vw - 32px));padding:17px;background:#1b2117;border:1px solid #465637;border-radius:10px;box-shadow:0 18px 55px #000b;animation:pwaPromptIn .24s ease-out}
+.pwa-install-copy{display:flex;align-items:flex-start;gap:11px}
+.pwa-install-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;background:#2b3820;color:var(--lime);border-radius:7px}
+.pwa-install-copy>div{flex:1;min-width:0;padding-top:1px}
+.pwa-install-copy b{font:600 14px var(--display);color:#f0f3e9}
+.pwa-install-copy p{margin:5px 0 0;color:#a6b09b;font-size:11px;line-height:1.5}
+.pwa-install-close,.pwa-help-heading button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;background:transparent;color:#9ba58f;border-radius:5px}
+.pwa-install-close:hover,.pwa-help-heading button:hover{background:#2a3125;color:#fff}
+.pwa-install-actions{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-top:15px}
+.pwa-install-later,.pwa-install-confirm{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 12px;border-radius:5px;font-size:11px;font-weight:700}
+.pwa-install-later{border:1px solid #394331;background:transparent;color:#aeb8a4}
+.pwa-install-confirm{border:1px solid var(--lime);background:var(--lime);color:#15190f}
+.pwa-install-confirm:hover{background:#d3ff79}
+.pwa-help-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:20px;background:#050704d9}
+.pwa-help-panel{width:min(100%,420px);padding:21px;background:#191d17;border:1px solid #3a4332;border-radius:9px;box-shadow:0 25px 80px #0009}
+.pwa-help-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.pwa-help-heading h2{font:600 18px var(--display);margin:0}
+.pwa-help-panel>p{margin:0 0 12px;color:#aeb7a4;font-size:12px}
+.pwa-help-panel ol{display:grid;gap:12px;padding-left:22px;color:#dce3d3;font-size:12px}
+.pwa-help-panel li svg{vertical-align:middle;color:var(--lime)}
+@keyframes pwaPromptIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.pwa-install-prompt{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100vw - 24px);padding:15px}.pwa-install-copy b{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.pwa-install-prompt{animation:none}}
