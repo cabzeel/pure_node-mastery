@@ -3,6 +3,14 @@
     {
       "source": "/",
       "destination": "/api/health"
+    },
+    {
+      "source": "/api",
+      "destination": "/api/index?__path=/api"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?__path=/api/:path*"
     }
   ]
 }
