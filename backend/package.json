@@ -9,7 +9,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "cloudinary:assets": "node scripts/upload-static-assets.js",
-    "cloudinary:migrate": "node scripts/migrate-legacy-images.js"
+    "cloudinary:migrate": "node scripts/migrate-legacy-images.js",
+    "notifications:clear": "node scripts/clear-notifications.js"
   },
   "dependencies": {
     "cloudinary": "^2.12.0",
