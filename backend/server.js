@@ -1,6 +1,5 @@
 const { createServer } = require("http");
 const router = require("./router/index");
-const { fileServingFunctionality } = require("./utils/parser");
 const {connectDB, closeDB} = require('./config/database');
 const createApp = require("./utils/app");
 
@@ -12,12 +11,23 @@ async function startServer() {
     const { url } = req;
     const parsedURL = new URL(url, process.env.BASE);
     
-    if (parsedURL.pathname.startsWith("/api/")) {
-    return router.handle(req, res, database)
+    if (req.method === "GET" && parsedURL.pathname === "/") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({
+        success: true,
+        message: "ZFA API is active"
+      }));
     }
 
-    //file serving functionality
-    await fileServingFunctionality(req, res);
+    if (parsedURL.pathname === "/api" || parsedURL.pathname.startsWith("/api/")) {
+      return router.handle(req, res, database);
+    }
+
+    res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+    return res.end(JSON.stringify({
+      success: false,
+      message: "Route not found"
+    }));
   });
 
   // server.listen(process.env.PORT, () => {
