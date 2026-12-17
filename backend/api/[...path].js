@@ -26,6 +26,16 @@ const allowedOrigins = (process.env.FRONTEND_URLS || process.env.FRONTEND_URL ||
 module.exports = async function handler(req, res) {
   const origin = req.headers.origin;
 
+  const requestUrl = new URL(req.url, 'https://api.local');
+  if (req.method === 'GET' && requestUrl.pathname === '/api/health') {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({
+      success: true,
+      message: 'ZFA API is active'
+    }));
+  }
+
   if (origin && allowedOrigins.length && !allowedOrigins.includes(origin)) {
     res.statusCode = 403;
     res.setHeader('Content-Type', 'application/json');
