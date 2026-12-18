@@ -16,6 +16,11 @@ import { validateCredentials, validatePost, validateWorkout } from './validation
 const dateLabel = (value) => { if (!value) return 'Recently'; const d = new Date(typeof value === 'number' ? value : value); return Number.isNaN(d.getTime()) ? 'Recently' : d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); };
 const timeAgo = (value) => { const t = Number(value) || new Date(value).getTime(); if (!t) return 'Recently'; const mins=Math.max(1,Math.floor((Date.now()-t)/60000)); if(mins<60)return `${mins}m ago`; const hrs=Math.floor(mins/60); if(hrs<24)return `${hrs}h ago`; return `${Math.floor(hrs/24)}d ago`; };
 const errorText = (e) => e instanceof ApiError ? e.message : (e?.message || 'Something went wrong.');
+const LOGIN_HISTORY_KEY = 'zfa:has-logged-in-before';
+const hasLoggedInBefore = () => {
+  try { return localStorage.getItem(LOGIN_HISTORY_KEY) === '1'; }
+  catch { return false; }
+};
 
 
 
@@ -26,6 +31,42 @@ function AuthScreen({mode='login'}) {
   return <main className="auth-page"><div className="auth-art"><div className="auth-art-top"><Logo/></div><div className="auth-message"><span className="eyebrow">THE WORK ADDS UP</span><h1>Build strength.<br/><em>Build consistency.</em></h1><p>A place to log the work, share the progress, and get better alongside people who train.</p><div className="auth-stats"><div><b>01</b><span>SHOW UP</span></div><div><b>02</b><span>TRACK IT</span></div><div><b>03</b><span>REPEAT</span></div></div></div><div className="auth-art-foot">ZFA / FITNESS COMMUNITY</div></div><div className="auth-form-side"><div className="auth-form-wrap"><div className="mobile-auth-logo"><Logo/></div><span className="eyebrow">{signup?'START YOUR ACCOUNT':'WELCOME BACK'}</span><h2>{signup?'Your next chapter starts here.':'Back to the work.'}</h2><p className="muted">{signup?'Create your account and make every session count.':'Sign in to pick up where you left off.'}</p><form onSubmit={submit} className="stack-form">{signup&&<label>Full name<input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" required minLength={2}/></label>}<label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></label><label>Password<span className="password-field"><input type={show?'text':'password'} autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" required minLength={8}/><button type="button" className="text-button" onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></span></label>{error&&<div className="form-error" role="alert">{error}</div>}<Button type="submit" disabled={busy}>{busy?'Please wait…':signup?'Create account':'Sign in'} <ArrowRight size={16}/></Button></form><div className="auth-switch">{signup?'Already have an account?':'New to ZFA?'} <Link to={signup?'/login':'/signup'}>{signup?'Sign in':'Create account'}</Link></div><div className="auth-privacy"><ShieldCheck size={14}/> Your account is protected by your ZFA session.</div></div></div></main>;
 }
 
+
+function EntryRoute() {
+  const { user, ready } = useAuth();
+  if (!ready) return <div className="boot-screen"><Logo/><span>Preparing your training space…</span></div>;
+  if (user) return <Navigate to="/feed" replace/>;
+  return <Navigate to={hasLoggedInBefore() ? '/login' : '/onboarding'} replace/>;
+}
+
+function OnboardingPage() {
+  const { user, ready } = useAuth();
+  if (!ready) return <div className="boot-screen"><Logo/><span>Preparing your training space…</span></div>;
+  if (user) return <Navigate to="/feed" replace/>;
+  return <main className="onboarding-page">
+    <header className="onboarding-header"><Logo/><Link to="/login" className="onboarding-login">Already a member? <b>Sign in <ArrowRight size={14}/></b></Link></header>
+    <section className="onboarding-hero">
+      <div className="onboarding-copy">
+        <span className="eyebrow">ZFA / FITNESS COMMUNITY</span>
+        <h1>Your work.<br/><em>Your progress.</em><br/>Your people.</h1>
+        <p>A place to record your training, see how far you have come, and connect with people who are putting in the work too.</p>
+        <div className="onboarding-actions"><Link to="/signup" className="onboarding-primary">Create your account <ArrowRight size={17}/></Link><span>Free to join. Built for consistency.</span></div>
+      </div>
+      <div className="onboarding-visual" aria-label="ZFA training community overview">
+        <div className="onboarding-visual-top"><span>THE WORK ADDS UP</span><span className="onboarding-live-dot"/> YOUR TRAINING SPACE</div>
+        <div className="onboarding-visual-main"><span className="onboarding-index">01 / SHOW UP</span><b>Progress is<br/><em>earned.</em></b><div className="onboarding-bars"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><div className="onboarding-visual-foot"><span>LOG THE SESSION</span><span>KEEP MOVING ↗</span></div></div>
+        <div className="onboarding-stamp"><Activity size={17}/><span>TRAIN WITH<br/>INTENT.</span></div>
+      </div>
+    </section>
+    <section className="onboarding-features">
+      <article><span className="onboarding-feature-icon"><Dumbbell size={19}/></span><b>Track your training</b><p>Record workouts and build a history of the effort you put in.</p></article>
+      <article><span className="onboarding-feature-icon"><Users size={19}/></span><b>Find your community</b><p>Share updates, learn from other members, and keep each other moving.</p></article>
+      <article><span className="onboarding-feature-icon"><TrendingUp size={19}/></span><b>See your progress</b><p>Keep your training details and activity in one place.</p></article>
+    </section>
+    <footer className="onboarding-footer"><span>© {new Date().getFullYear()} ZFA</span><span>TRAIN WITH INTENT. BUILD TOGETHER.</span></footer>
+  </main>;
+}
+
 const navItems=[{to:'/feed',label:'Home',icon:Home},{to:'/workouts',label:'Workouts',icon:Dumbbell},{to:'/notifications',label:'Notifications',icon:Bell},{to:'/profile',label:'My profile',icon:UserRound}];
 function Shell({children}) {
   const {user,logout}=useAuth(); const [mobileOpen,setMobileOpen]=useState(false); const [unread,setUnread]=useState(0); const loc=useLocation();
@@ -33,7 +74,7 @@ function Shell({children}) {
   const activeLabel=navItems.find(n=>loc.pathname===n.to)?.label||'ZFA';
   return <div className="app-shell"><aside className="sidebar"><Logo/><div className="side-label">WORKSPACE</div><nav className="side-nav">{navItems.map(({to,label,icon:Icon})=><NavLink key={to} to={to} className={({isActive})=>`nav-item ${isActive?'active':''}`}><Icon size={18}/><span>{label}</span>{label==='Notifications'&&unread>0&&<i className="nav-count">{unread>9?'9+':unread}</i>}</NavLink>)}</nav><div className="side-label side-label-spaced">YOUR SPACE</div><nav className="side-nav"><NavLink to="/people" className={({isActive})=>`nav-item ${isActive?'active':''}`}><Users size={18}/><span>People</span></NavLink><NavLink to="/settings" className={({isActive})=>`nav-item ${isActive?'active':''}`}><Settings size={18}/><span>Settings</span></NavLink><button className="nav-item unavailable" type="button" disabled title="Challenge API is not implemented"><Trophy size={18}/><span>Challenges</span><span className="coming">SOON</span></button><button className="nav-item unavailable" type="button" disabled title="Draft API is not implemented"><Bookmark size={18}/><span>Drafts</span><span className="coming">SOON</span></button></nav><div className="sidebar-bottom"><div className="sidebar-note"><span className="note-mark"><Zap size={15}/></span><b>Progress is earned.</b><p>Keep showing up. The numbers will follow.</p></div><Link className="profile-mini" to="/profile"><Avatar name={user?.name} src={user?.imageUrl}/><span><b>{user?.name||'Athlete'}</b><small>View profile</small></span><ChevronRight size={15}/></Link><button className="logout-link" onClick={logout}><LogOut size={16}/> Sign out</button></div></aside><div className="mobile-topbar"><button className="icon-btn" onClick={()=>setMobileOpen(!mobileOpen)} aria-label="Toggle navigation">{mobileOpen?<X/>:<Menu/>}</button><Logo compact/><span className="mobile-title">{activeLabel}</span><Link className="icon-btn" to="/notifications" aria-label="Notifications"><Bell size={19}/>{unread>0&&<i className="mobile-dot"/>}</Link></div>{mobileOpen&&<div className="mobile-menu">{navItems.map(({to,label,icon:Icon})=><NavLink onClick={()=>setMobileOpen(false)} key={to} to={to}><Icon size={18}/>{label}</NavLink>)}<NavLink onClick={()=>setMobileOpen(false)} to="/people"><Users size={18}/>People</NavLink><NavLink onClick={()=>setMobileOpen(false)} to="/settings"><Settings size={18}/>Settings</NavLink><button onClick={logout}><LogOut size={18}/>Sign out</button></div>}<main className="main-area"><div className="main-topbar"><div><span className="eyebrow">ZFA / YOUR TRAINING SPACE</span><span className="topbar-date">{new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span></div><div className="topbar-actions"><Link to="/notifications" className="icon-btn" aria-label="Notifications"><Bell size={18}/>{unread>0&&<i className="mobile-dot"/>}</Link><Link to="/profile" className="topbar-user"><Avatar name={user?.name} src={user?.imageUrl}/><span>{user?.name?.split(' ')[0]}</span><ChevronDown size={14}/></Link></div></div><AnimatePresence mode="wait"><motion.div key={loc.pathname} className="page-content" initial={{opacity:0,y:7}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-5}} transition={{duration:.18}}>{children}</motion.div></AnimatePresence><footer className="app-footer"><span>© {new Date().getFullYear()} ZFA</span><span>TRAIN WITH INTENT. BUILD TOGETHER.</span></footer></main><nav className="mobile-bottom-nav">{navItems.slice(0,4).map(({to,label,icon:Icon})=><NavLink key={to} to={to} className={({isActive})=>isActive?'active':''}><Icon size={19}/><span>{label==='Notifications'?'Alerts':label==='My profile'?'Profile':label}</span></NavLink>)}</nav></div>;
 }
-function Protected({children}) { const {user,ready}=useAuth(); if(!ready)return <div className="boot-screen"><Logo/><span>Preparing your training space…</span></div>; return user?children:<Navigate to="/login" replace/>; }
+function Protected({children}) { const {user,ready}=useAuth(); if(!ready)return <div className="boot-screen"><Logo/><span>Preparing your training space…</span></div>; return user?children:<Navigate to={hasLoggedInBefore()?'/login':'/onboarding'} replace/>; }
 
 function FeedPage(){
   const [posts,setPosts]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [filter,setFilter]=useState('All');const [composer,setComposer]=useState(false);const [refresh,setRefresh]=useState(0);const [pagination,setPagination]=useState(null);const [loadingMore,setLoadingMore]=useState(false);const [editingPost,setEditingPost]=useState(null);const {user}=useAuth();
@@ -209,4 +250,4 @@ function SettingsPage(){
   </>;
 }
 
-export default function App(){return <AuthProvider><PwaInstall/><Routes><Route path="/login" element={<AuthScreen/>}/><Route path="/signup" element={<AuthScreen mode="signup"/>}/><Route path="*" element={<Protected><Shell><Routes><Route path="/" element={<Navigate to="/feed" replace/>}/><Route path="/feed" element={<FeedPage/>}/><Route path="/posts/:id" element={<PostDetailPage/>}/><Route path="/workouts" element={<WorkoutsPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/people" element={<PeoplePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/feed" replace/>}/></Routes></Shell></Protected>}/></Routes></AuthProvider>}
+export default function App(){return <AuthProvider><PwaInstall/><Routes><Route path="/" element={<EntryRoute/>}/><Route path="/onboarding" element={<OnboardingPage/>}/><Route path="/login" element={<AuthScreen/>}/><Route path="/signup" element={<AuthScreen mode="signup"/>}/><Route path="/*" element={<Protected><Shell><Routes><Route path="/" element={<Navigate to="/feed" replace/>}/><Route path="/feed" element={<FeedPage/>}/><Route path="/posts/:id" element={<PostDetailPage/>}/><Route path="/workouts" element={<WorkoutsPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/people" element={<PeoplePage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="*" element={<Navigate to="/feed" replace/>}/></Routes></Shell></Protected>}/></Routes></AuthProvider>}
