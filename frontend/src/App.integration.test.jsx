@@ -34,14 +34,14 @@ async function signIn() {
   await screen.findByText('The feed.');
 }
 
-beforeEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); });
+beforeEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe('ZFA primary journeys', () => {
   it('signs in and opens the protected community feed', async () => {
     const calls = installApiMock();
     await signIn();
     expect(calls.some(call => call.path === '/api/login' && call.method === 'POST')).toBe(true);
-    expect(sessionStorage.getItem('zfa_token')).toBe('test-session');
+    expect(localStorage.getItem('zfa_token')).toBe('test-session');
     expect(screen.getByText('Your feed is quiet.')).toBeInTheDocument();
   });
 
