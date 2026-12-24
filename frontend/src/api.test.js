@@ -3,12 +3,12 @@ import { api, ApiError } from './api.js';
 
 describe('API client', () => {
   beforeEach(() => {
-    sessionStorage.clear();
+    localStorage.clear();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
   it('adds the current bearer token without persisting credentials', async () => {
-    sessionStorage.setItem('zfa_token', 'session-token');
+    localStorage.setItem('zfa_token', 'session-token');
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ success: true }) });
     vi.stubGlobal('fetch', fetchMock);
     await api('/workouts');
