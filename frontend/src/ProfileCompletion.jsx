@@ -48,8 +48,8 @@ export default function ProfileCompletionPage() {
       };
       const result = await api(`/users/${user.id}`, json('PATCH', payload));
       const nextUser = { ...user, ...payload };
-      if (result.user?.token) sessionStorage.setItem('zfa_token', result.user.token);
-      sessionStorage.setItem('zfa_user', JSON.stringify(nextUser));
+      if (result.user?.token) localStorage.setItem('zfa_token', result.user.token);
+      localStorage.setItem('zfa_user', JSON.stringify(nextUser));
       setUser(nextUser);
       navigate('/feed', { replace: true });
     } catch (err) {
