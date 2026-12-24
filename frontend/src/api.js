@@ -5,7 +5,7 @@ export class ApiError extends Error {
 }
 
 export async function api(path, options = {}) {
-  const token = sessionStorage.getItem('zfa_token');
+  const token = localStorage.getItem('zfa_token');
   const headers = new Headers(options.headers || {});
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -37,7 +37,7 @@ export function upload(path, formData, onProgress = () => {}, method = 'POST') {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${API_BASE}${path}`);
     xhr.timeout = 120000;
-    const token = sessionStorage.getItem('zfa_token');
+    const token = localStorage.getItem('zfa_token');
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.upload.onprogress = (event) => {
