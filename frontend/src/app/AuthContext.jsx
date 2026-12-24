@@ -6,13 +6,13 @@ const LOGIN_HISTORY_KEY = 'zfa:has-logged-in-before';
 export const useAuth = () => useContext(AuthContext);
 
 function readCachedUser() {
-  try { return JSON.parse(sessionStorage.getItem('zfa_user') || 'null'); }
+  try { return JSON.parse(localStorage.getItem('zfa_user') || 'null'); }
   catch { return null; }
 }
 
 function clearSession() {
-  sessionStorage.removeItem('zfa_token');
-  sessionStorage.removeItem('zfa_user');
+  localStorage.removeItem('zfa_token');
+  localStorage.removeItem('zfa_user');
 }
 
 export function AuthProvider({ children }) {
@@ -21,8 +21,8 @@ export function AuthProvider({ children }) {
 
   const save = useCallback(payload => {
     const source = payload.user || payload;
-    if (payload.token) sessionStorage.setItem('zfa_token', payload.token);
-    else if (source.token) sessionStorage.setItem('zfa_token', source.token);
+    if (payload.token) localStorage.setItem('zfa_token', payload.token);
+    else if (source.token) localStorage.setItem('zfa_token', source.token);
     const safe = {
       id: String(source.id || source._id || ''),
       name: source.name || 'Athlete',
@@ -35,13 +35,13 @@ export function AuthProvider({ children }) {
       fitnessLevel: source.fitnessLevel || source.level || ''
     };
     localStorage.setItem(LOGIN_HISTORY_KEY, '1');
-    sessionStorage.setItem('zfa_user', JSON.stringify(safe));
+    localStorage.setItem('zfa_user', JSON.stringify(safe));
     setUser(safe);
     return safe;
   }, []);
 
   const logout = useCallback(async () => {
-    try { if (sessionStorage.getItem('zfa_token')) await api('/logout', { method: 'POST' }); }
+    try { if (localStorage.getItem('zfa_token')) await api('/logout', { method: 'POST' }); }
     catch { /* Local sign-out still clears an invalid or unreachable session. */ }
     clearSession();
     setUser(null);
@@ -56,8 +56,22 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener('zfa:session-expired', expired);
 
+    // Keep this tab's React auth state in sync with changes made by other tabs.
+    const syncAcrossTabs = event => {
+      if (event.key !== 'zfa_token' && event.key !== 'zfa_user' && event.key !== null) return;
+      const token = localStorage.getItem('zfa_token');
+      const cachedUser = readCachedUser();
+      if (token && cachedUser?.id) {
+        setUser(cachedUser);
+        setReady(true);
+      } else {
+        setUser(null);
+      }
+    };
+    window.addEventListener('storage', syncAcrossTabs);
+
     async function restoreSession() {
-      const token = sessionStorage.getItem('zfa_token');
+      const token = localStorage.getItem('zfa_token');
       const cachedUser = readCachedUser();
 
       // A cached account or token is evidence of a previous sign-in on this device.
@@ -82,7 +96,7 @@ export function AuthProvider({ children }) {
             id: String(response.user.id || response.user._id || cachedUser.id),
             imageUrl: response.user.imageUrl || cachedUser.imageUrl || ''
           };
-          sessionStorage.setItem('zfa_user', JSON.stringify(refreshed));
+          localStorage.setItem('zfa_user', JSON.stringify(refreshed));
           setUser(refreshed);
         } else {
           clearSession();
@@ -106,6 +120,7 @@ export function AuthProvider({ children }) {
     return () => {
       live = false;
       window.removeEventListener('zfa:session-expired', expired);
+      window.removeEventListener('storage', syncAcrossTabs);
     };
   }, []);
 
