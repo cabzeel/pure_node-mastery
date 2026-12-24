@@ -7,13 +7,13 @@ describe('API client', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-  it('adds the current bearer token without persisting credentials', async () => {
+  it('adds the shared browser token to authenticated requests', async () => {
     localStorage.setItem('zfa_token', 'session-token');
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ success: true }) });
     vi.stubGlobal('fetch', fetchMock);
     await api('/workouts');
     expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer session-token');
-    expect(sessionStorage.getItem('password')).toBeNull();
+    expect(localStorage.getItem('password')).toBeNull();
   });
   it('turns server errors into typed API errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, headers: { get: () => 'application/json' }, json: async () => ({ success: false, message: 'Forbidden' }) }));
