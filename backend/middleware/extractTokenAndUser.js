@@ -1,6 +1,6 @@
 const { writeToDB } = require("../utils/db");
 const { error404, unauthorizedHandler } = require("../utils/responses");
-const { PUBLIC_DIR, SESSIONS_DB, USERS_DB, IDLE_TIMEOUT, MAX_SESSION_LIFESPAN, SESSIONS_DB_FILE } = require("../utils/state");
+const { IDLE_TIMEOUT } = require("../utils/state");
 const AppError = require("./AppError");
 
 async function extractTokenAndUser({req, res, next, db}) {
@@ -11,7 +11,7 @@ async function extractTokenAndUser({req, res, next, db}) {
     }
     const [scheme, tokenParam] = authHeader.split(' ');
     if(scheme !== 'Bearer' || !tokenParam) {
-        return unauthorizedHandler(res, PUBLIC_DIR);
+        throw new AppError(401, 'invalid auth header');
     }
     const session = await sessions.findOne({token: tokenParam});
     if(!session) {

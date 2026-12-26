@@ -61,12 +61,35 @@ async function createPost({ req, res, next, db }) {
   });
 }
 
-async function getPosts({ req, res, next, db }) {
+async function getPosts({ req, res, db }) {
   const { user } = req;
-  const { posts } = db;
-  const postsArray = await posts.find({}).toArray();
+  const posts = await db.posts.aggregate([
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'author',
+        foreignField: '_id',
+        as: 'authorInfo'
+      }
+    }, {
+      $unwind: '$authorInfo'
+    },
+    {
+      $addFields: {
+        author: {
+          id: "$authorInfo._id",
+          name: "$authorInfo.name",
+          imageUrl: "$authorInfo.picMetaData.filepath"
+        },
+      }
+    },
+    {
+      $unset: 'authorInfo'
+    }
+  ]).toArray();
+  console.log(posts)
   let returnedPosts = [];
-  for (const post of postsArray) {
+  for (const post of posts) {
     const publicPost = {
       title: post.title,
       body: post.body,
@@ -78,7 +101,7 @@ async function getPosts({ req, res, next, db }) {
       likesCount: post.hasLiked.length,
       commentCount: post.commentCount,
       createdAt: post.createdAt,
-      likedByMe: post.hasLiked.includes(user.id) ? true : false,
+      likedByMe: post.hasLiked.includes(user._id) ? true : false,
     };
     returnedPosts.push(publicPost);
   }
