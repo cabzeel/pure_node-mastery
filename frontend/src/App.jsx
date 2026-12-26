@@ -28,7 +28,7 @@ function TimedError({ message, onClear, className = 'form-error', actionLabel, o
       onClear?.();
     }, 5000);
     return () => window.clearTimeout(timeout);
-  }, [message, onClear]);
+  }, [message]);
 
   if (!message || !visible) return null;
 
