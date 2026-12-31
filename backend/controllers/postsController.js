@@ -87,7 +87,6 @@ async function getPosts({ req, res, db }) {
       $unset: 'authorInfo'
     }
   ]).toArray();
-  console.log(posts)
   let returnedPosts = [];
   for (const post of posts) {
     const publicPost = {
@@ -264,7 +263,7 @@ async function createComment({ req, res, db }) {
   //get request data..
   const data = await getRequestData(req, res);
   const parsedData = JSON.parse(data);
-  const createdAt = Date.now();
+  const createdAt = new Date();
   const comment = {
     text: parsedData.text.trim(),
     createdAt,
@@ -303,40 +302,51 @@ async function createComment({ req, res, db }) {
 
 async function getComments({ req, res, db }) {
   const { params } = req;
-  const { posts, comments } = db;
+  const { posts } = db;
+  if(!ObjectId.isValid(params.id)) {
+    throw new AppError(404, 'Invalid identifier')
+  }
   const post = await posts.findOne({ _id: new ObjectId(params.id) });
   if (!post) {
     throw new AppError(404, "Resource not found");
   }
+  const comments = await db.comments.aggregate([
+    {
+      $match: {postId: post._id}
+    },
+    {
+      $sort: {createdAt: -1}
+    },
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'author',
+        foreignField: '_id',
+        as: 'authorInfo'
+      }
+    }, 
+    {
+      $unwind: '$authorInfo'
+    },
+    {
+      $addFields: {
+        author: {
+          id: "$authorInfo._id",
+          name: "$authorInfo.name",
+          imageUrl: "$authorInfo.picMetaData.filepath"
+        },
+        id: '$_id'
+      }
+    },
+    {
+      $unset: ['authorInfo', '_id']
+    }
+  ]).toArray();
 
-  const commentsArr = await comments.find({ postId: post._id }).toArray();
-  let publicComments = [];
-  for (const {
-    _id,
-    text,
-    createdAt,
-    author,
-    parentCommentId,
-    hasLiked,
-    likesCount,
-    postId,
-  } of commentsArr) {
-    const publicComment = {
-      text,
-      createdAt,
-      author,
-      id: _id,
-      parentCommentId,
-      hasLiked,
-      likesCount,
-      postId,
-    };
-    publicComments.push(publicComment);
-  }
   return status200(res, () => {
     return JSON.stringify({
       success: true,
-      comments: publicComments,
+      comments: comments,
     });
   });
 }
@@ -397,7 +407,6 @@ async function deleteComment({ req, res, db }) {
 }
 
 async function likeComment({ req, res, db }) {
-  console.log('here')
   const { user, comment } = req;
   const result = handleLike(comment, user._id);
   if (result === "like" && !comment.author.equals(user._id)) {
@@ -432,10 +441,11 @@ async function createReply({ req, res, db }) {
   const reply = {
     text: text.trim(),
     author: user._id,
-    createdAt: Date.now(),
+    createdAt: new Date(),
     hasLiked: [],
     likesCount: 0,
-    parentCommentId: comment._id
+    parentCommentId: comment._id,
+    postId: post._id
   };
   await db.comments.insertOne(reply);
 
@@ -468,15 +478,21 @@ async function createReply({ req, res, db }) {
 
 async function getReplies({req, res, db}) {
   const { comment } = req;
-  const replies = await db.comments.find({parentCommentId: new ObjectId(comment._id)}).toArray();
-  let frontReplies = []
-  for (const reply of replies) {
-    const {_id, ...rest} = reply;
-    const frontRep = {id: _id, ...rest};
-    frontReplies.push(frontRep);
-  }
+  const replies = await db.comments.aggregate([
+    {
+      $match: {parentCommentId: new ObjectId(comment._id)}
+    },
+    {
+      $addFields: {
+        id: '$_id'
+      }
+    },
+    {
+      $unset: '_id'
+    }
+  ]).toArray();
   return status200(res, () => {
-    return JSON.stringify({ success: true, data: frontReplies });
+    return JSON.stringify({ success: true, data: replies });
   });
 }
 async function editReply({req, res, db}) {
@@ -536,7 +552,6 @@ async function deleteReply({req, res, db}) {
   });
 }
 async function likeReply({req, res, db}) {
-    console.log('here')
   const { user, params } = req;
   const { replyId } = params;
   const reply = await db.comments.findOne({_id: new ObjectId(replyId)});

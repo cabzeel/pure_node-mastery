@@ -50,7 +50,6 @@ async function extractPostAndComments({req, db, next}) {
     if(!comment) {
         throw new AppError(404, 'Resource not found')
     }
-    console.log(post)
     req.post = post;
     req.postId = postId;
     req.commentId = commentId;

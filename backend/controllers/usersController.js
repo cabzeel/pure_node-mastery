@@ -28,7 +28,6 @@ async function getUserFromQuery({req, res, db}) {
     throw new AppError(403, 'Forbidden')
   }
   const usersArr = await db.users.find({}).toArray();
-  console.log(usersArr)
   let users = [];
   for(const [_, user] of Object.entries(USERS_DB)) {
     if(user.name.toLowerCase().startsWith(q.toLowerCase())) {
@@ -61,7 +60,6 @@ async function updateUserInfo({req, res, next, db}) {
     throw new AppError(400, "Missing required arguments");
   }
   const parsedData = JSON.parse(data);
-  console.log(parsedData)
   const dataResult = await validateUserProfileFields(parsedData)
   const existingUser =  await users.findOne({email : dataResult.email.trim().toLowerCase()});
   if (existingUser && existingUser.email !== session.email) {

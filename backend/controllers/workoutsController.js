@@ -132,7 +132,6 @@ async function shareWorkout({req, res, db}) {
     const {params} = req;
     const {id} = params;
     const data = await getRequestData(req,res);
-    console.log(data)
     const {userId, lifespan} = JSON.parse(data);
     const user = await db.users.findOne({_id: new ObjectId(userId)});
     if(!user) {
