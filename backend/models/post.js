@@ -55,7 +55,7 @@ async function PostModel(db) {
             hasLiked: {
               bsonType: "array",
               items: {
-                bsonType: 'string'
+                bsonType: 'objectId'
               }
             },
             createdAt: {
@@ -67,7 +67,23 @@ async function PostModel(db) {
     });
     return posts
   }
-  return db.collection('posts');
+  const collectionInfo = (await db.listCollections(
+  { name: "posts" },
+  { nameOnly: false }
+).toArray())[0];
+
+const validator = collectionInfo.options.validator;
+
+if (validator?.$jsonSchema?.properties?.hasLiked) {
+  validator.$jsonSchema.properties.hasLiked.items.bsonType = "objectId";
+
+  await db.command({
+    collMod: "posts",
+    validator
+  });
+}
+
+return db.collection("posts");
 }
 
 module.exports = PostModel;
